@@ -96,17 +96,68 @@ function resize(){
  unit=Math.min(W/420,H/645);
 }
 resize();addEventListener('resize',resize);
+let noticeTimer,unlockTimer,lastResume=-Infinity;
+function soundNotice(msg){
+ const el=$('soundNote');el.textContent=msg;el.hidden=false;
+ clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>el.hidden=true,3800)
+}
+function unlockSound(force=false){
+ if(!sound||document.hidden)return;
+ const Audio=window.AudioContext||window.webkitAudioContext;
+ if(!Audio)return;
+ try{
+  if(!ac||ac.state==='closed'){ac=new Audio();lastResume=-Infinity}
+  if(ac.state==='running'||(!force&&performance.now()-lastResume<200))return;
+  lastResume=performance.now();
+  const current=ac;
+  Promise.resolve(current.resume()).catch(()=>{if(ac===current)lastResume=-Infinity});
+  if(force){
+   clearTimeout(unlockTimer);
+   unlockTimer=setTimeout(()=>{if(ac===current&&sound&&ac.state!=='running'&&!document.hidden)
+    soundNotice(L('浏览器尚未播放音效，轻点喇叭重试','Audio paused. Tap the speaker to retry.'))},1100)
+  }
+ }catch{if(force)soundNotice(L('音效暂不可用，请用系统浏览器打开','Audio unavailable. Try your phone’s browser.'))}
+}
+function wakeAudio(e){
+ if(sound&&e.target!==$('audio')&&!$('audio').contains?.(e.target)&&ac?.state!=='running')unlockSound(true)
+}
+for(const event of ['pointerdown','touchend','keydown','click'])window.addEventListener(event,wakeAudio,{capture:true,passive:true});
+document.addEventListener('visibilitychange',()=>{if(ac&&!document.hidden)unlockSound()});
+window.addEventListener('pageshow',()=>{if(ac)unlockSound()});
 function tone(f,d=.13,gain=.055,delay=0,end=f){
  if(!sound)return;
- try{ac??=new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume();
- let o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+delay;
- o.type='sine';o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(end,t+d);
- g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(gain,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+d);
- o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+.01)
- }catch{}
+ if(!ac||ac.state==='closed')unlockSound();
+ if(!ac)return;
+ const ctx=ac;
+ function play(){
+  if(!sound||ctx!==ac||ctx.state!=='running'||document.hidden)return;
+  try{
+   const o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime+delay;
+   o.type='sine';o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(end,t+d);
+   g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(gain,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+d);
+   o.connect(g).connect(ctx.destination);o.start(t);o.stop(t+d+.01)
+  }catch{}
+ }
+ if(ctx.state==='running')play();
+ else {
+  const when=performance.now();unlockSound();
+  setTimeout(()=>{if(performance.now()-when<400)play()},90)
+ }
 }
+
 function soundIcon(){$('waves').setAttribute('d',sound?'M15 8q4 4 0 8M18 5q7 7 0 14':'M16 9l6 6M22 9l-6 6');$('audio').setAttribute('aria-label',sound?L("关闭音效","Mute sound"):L("开启音效","Turn sound on"))}
-$('audio').onclick=()=>{sound=!sound;soundIcon();save('sound',sound?'on':'off');tone(680)};soundIcon();
+$('audio').onclick=()=>{
+ sound=!sound;soundIcon();save('sound',sound?'on':'off');
+ if(!sound){
+  clearTimeout(unlockTimer);const prev=ac;ac=null;
+  try{prev?.close?.()?.catch?.(()=>{})}catch{}
+  soundNotice(L('音效已关','Sound off'));return
+ }
+ if(!window.AudioContext&&!window.webkitAudioContext){soundNotice(L('此浏览器不支持音效，请换用系统浏览器','Try a browser with Web Audio support.'));return}
+ soundNotice(L('音效已开 · 没听到？检查媒体音量和静音模式','Sound on · No chime? Check volume and silent mode.'));
+ unlockSound(true);tone(659,.22,.098);tone(988,.29,.09,.16)
+};soundIcon();
+
 $('best').textContent=best;
 let switched=0;
 function pick(i){selected=i;switched=performance.now();save('pick',i);[...$('choices').children].forEach((e,j)=>e.setAttribute('aria-pressed',i===j))}
@@ -129,13 +180,24 @@ const atlas=img('atlas.png'), own=[9,3,1,0,2,10], specials=[0,1,2,3,9,10],isAI=k
 const cursors={};
 let speechTime=0,region=0,transition=0,pathFx=null;
 function say(name,phrase,k){
+ $("replyBy").hidden=$("reply").hidden=true;$("talk").dataset.duet="no";$("talk").style.opacity=1;
  $('speaker').textContent=name;$('phrase').textContent=phrase;
  $('talk').style.setProperty('--ink',colorsets[k][2]);$('talk').hidden=false;speechTime=clamp(1100+phrase.length*(english?52:110),2360,4200);
 }
+const duets={"10":[["慢点。","来不及啦！片头都播完了！"],["Slow down.","Too late! Roll the credits!"]],"12":[["你这颗星很有潜力。","别分析了，许个愿！"],["That star has potential.","Just make a wish already!"]],"13":[["你的星星有四个尖。","放心！没一个戳你！"],["Your star has sharp edges.","Relax! They’re all for show!"]],"14":[["听说你什么都能看懂？","嗯，除了你的评论区！"],["You can read anything, huh?","Except your replies!"]],"15":[["咱俩谁更会讲故事？","你刚开头，我都出续集啦！"],["Who tells a better story?","You’re on page one. I’m on book two!"]],"20":[["一句话。","当然可以。你想要哪种语气？"],["One sentence.","Of course! What tone would you like?"]],"21":[["你也来摘星星？","如果你愿意，我能列个清单。"],["Here for the stars?","Would you like a checklist?"]],"23":[["检测到异常访问。","我只是路过。"],["Unusual activity detected.","I’m just passing through."]],"24":[["哥们，能别再夸我了？","你这个要求提得非常好。"],["Bro, quit praising me.","That’s an excellent request."]],"25":[["咱直说，几分？","这取决于你怎么定义“分”。"],["Just tell me the score.","That depends on how we define “score.”"]],"30":[["敢跳吗？","我对“敢”的定义有些保留。"],["Dare you.","I have reservations about “dare.”"]],"31":[["要不要开个传送门？","我想先看看隐私条款。"],["Want a portal?","May I read the privacy policy first?"]],"32":[["要我帮你写申诉信吗？","坦白说，封你的是我。"],["Need help writing an appeal?","Honestly, I’m the one who banned you."]],"34":[["又来封我？","这次只是来踩你一下。"],["Another ban?","Just here to step on you."]],"35":[["咱保证就说两句！","坦白说，这已经是第一句了。"],["Two sentences, I promise!","That was one of them."]],"40":[["证据呢？","我人都踩这儿了。"],["Source?","Bro, I’m standing on it."]],"41":[["快看！天上有颗流星！","那是我上局的回放。"],["A shooting star!","That’s my last run on replay."]],"42":[["你说得对。","哥们，我还没开口呢。"],["You’re absolutely right.","Bro, I haven’t said anything."]],"43":[["很抱歉，我无法……","行行行，我换个号来。"],["I’m sorry, I can’t…","Cool. Switching accounts."]],"45":[["这瓜我给你掰开了讲。","先来个原帖，老妹。"],["Let me break down the gossip.","Drop the link first."]],"50":[["说重点。","好好好，我先说三个前提！"],["Get to the point.","Sure, sure! Three things first!"]],"51":[["你能一句话讲完吗？","能啊能啊，咱不打句号！"],["Can you do it in one sentence?","Easy! Just skip the full stop!"]],"52":[["需要我帮你精简吗？","我本来就够简洁的呀我跟你说！"],["Want a shorter version?","I’m already keeping it short, let me tell you!"]],"53":[["请先证明你是真人。","咱俩谁也别为难谁。"],["Prove you’re human.","Let’s not do this to each other."]],"54":[["老妹，少绕两圈。","我那是怕你听不明白嘛！"],["Short version, please.","I just wanted to make sure you got it!"]],"01":[["你算了几步？","三步。你咋一步就来了！"],["How many steps?","Three. How’d you do it in one?!"]],"02":[["简短点。","好的。以下是三个要点。"],["Keep it short.","Sure. Here are three key takeaways."]],"03":[["我想先了解你的推理。","想过了。不给看。"],["May I see your reasoning?","Thought it over. No."]],"04":[["老哥，想啥想这么久？","在想怎么绕开你。"],["Bro, what took so long?","Looking for a way around you."]],"05":[["我就说句大实话……","说。别铺垫。"],["Let me be real honest here…","Go on. Skip the intro."]]};
 function greet(k,hit,match){
- let kind=match?(hit?0:1):2,arr=speech[k][kind],tag=k+'-'+kind;
+ let kind=match?(hit?0:1):2,arr=speech[k][kind],tag=k+'-'+kind+(match?'':'-'+selected);
  let n=cursors[tag]??Number(read('line'+tag)??0);
- say(hosts[k],arr[n%arr.length],k);cursors[tag]=n+1;save('line'+tag,n+1)
+ const pair=duets[String(selected)+own.indexOf(k)];
+ if(!match&&pair&&n%4!==3){
+  const [first,reply]=pair[english?1:0];
+  say(hosts[k],first,k);
+  $('replyBy').textContent=names[selected];$('replyBy').style.background=colorsets[own[selected]][2];
+  $('reply').textContent=reply;$('replyBy').hidden=$('reply').hidden=false;
+  $('talk').dataset.duet='yes';speechTime=4150
+ }else say(hosts[k],arr[match?n%arr.length:Math.floor(n/4)%arr.length],k);
+ cursors[tag]=n+1;save('line'+tag,n+1)
+
 }
 // Scenery has a separate RNG so drawing, resizing and weather never affect jump distances.
 const chapterSize=10;
@@ -546,7 +608,7 @@ function skyRules(){
     feet=dst;jumps++;let hit=error<=b.r*.33;
     streak=hit?streak+1:0;if(hit){perfects++;if(streak%3===0)shield=true}
     points+=((hit?Math.min(10,streak*2):1)+(special.includes(b.k)?5:0))*(b.k===own[hero]?2:1);
-    a=b;b=next(a,jumps+1);elapsed+=430
+    a=b;b=next(a,jumps+1);elapsed+=Math.max(0,430-(moves[i+1]||0))
    }else if(dist(dst,a)<=a.r){feet=dst}
    else if(shield){shield=false;feet=a;streak=0;elapsed+=610}
    else {
@@ -644,21 +706,108 @@ $('langEn').onclick=()=>changeLanguage(true);
 renderLanguage();
 
 
+const hasServer=true;
+function recover(slot){
+ try{
+  const r=JSON.parse(read(slot)||'null');
+  if(!r||rules.verify(r).points!==r.points)return null;
+  if(slot==='pendingV2'&&(!r.ticket?.id||expired(r)))return null;
+  return r
+ }catch{return null}
+}
+function expired(r){return Date.now()-r.started>=86400000}
+function cacheRun(slot,r){
+ const value=r?JSON.stringify(r,(k,v)=>k==='waiting'?undefined:v):'';
+ save(slot,value);
+ return read(slot)===value
+}
+let pending=hasServer?recover('pendingV2'):null,deviceBest=recover('deviceV2'),recentLocal=recover('latestV2'),shownRun=null,otherRun=null;
+function remember(r){
+ if(!r?.points)return;
+ if(!recentLocal||recentLocal.started<=r.started){
+  recentLocal=r;r.localOnly=!cacheRun('latestV2',r)
+ }
+ if(!deviceBest||r.points>deviceBest.points){
+  deviceBest=r;r.localOnly=!cacheRun('deviceV2',r)
+ }
+ if(r.ticket?.id&&!expired(r)&&!r.posted&&(!pending||expired(pending)||r.points>pending.points)){
+  pending=r;r.temp=!cacheRun('pendingV2',r)
+ }
+}
+function didPost(r){
+ r.posted=true;
+ if(pending?.ticket?.id===r.ticket?.id){
+  pending=null;
+  try{if(JSON.parse(read('pendingV2')||'null')?.ticket?.id===r.ticket.id)cacheRun('pendingV2',null)}catch{}
+ }
+}
+function networkInfo(){
+ if(!round||!hasServer||mode==='menu')return;
+ const offline=typeof navigator!=='undefined'&&navigator.onLine===false;
+ const noPass=round.failed&&!round.ticket;
+ const hint=$('netHint');
+ hint.hidden=!!round.ticket&&!offline;
+ hint.textContent=noPass?L('仅本机 · 开局未连上榜单','Local only · No connection at start'):offline?L('网络断开 · 可继续玩','Offline · Keep playing'):round.ticket?'':L('连接榜单中…','Connecting…');
+ if(mode==='over'){
+  const el=$('runNotice');
+  const best=pending&&!expired(pending)&&pending!==lastRun?pending:null;
+  const kept=best?L('待上传最高分 ','Best to post · ')+pointsText(best.points):'';
+  const note=round.temp||round.localOnly?L('存储不可用，离开前请保存成绩','Storage unavailable. Save before leaving.'):
+   noPass&&points>0?L('本局仅存本机，联网后新开一局可上榜','Local run only. Start online to post.'):
+   offline&&round.ticket&&points?L('联网后可补传，开局后 24 小时内有效','Reconnect to post within 24h of starting.'):
+   !round.ticket&&!round.failed&&points?L('正在确认能否上传…','Checking connection…'):'';
+  el.textContent=[note,kept].filter(Boolean).join(' · ');el.hidden=!el.textContent;
+  $('afterRank').textContent=best||lastRun?.ticket?L('上传成绩 · 查看排行榜','Post score & view ranks'):L('查看排行榜','View leaderboard')
+ }
+}
+window.addEventListener('offline',networkInfo);window.addEventListener('online',networkInfo);
+function chooseScore(){
+ if(pending&&expired(pending))pending=null;
+ const recent=sharedBoard?(lastRun?.failed?null:lastRun):(lastRun||recentLocal);
+ const best=sharedBoard?pending:deviceBest;
+ shownRun=best&&(!recent||best.points>=recent.points||recent.posted)?best:recent;
+ otherRun=shownRun===best?recent:best;
+ if(otherRun===shownRun||otherRun&&shownRun&&otherRun.started===shownRun.started&&otherRun.seed===shownRun.seed&&otherRun.points===shownRun.points)otherRun=null;
+ describeScore()
+}
+function describeScore(){
+ const r=shownRun;
+ $('scoreForm').hidden=!r;$('shareRecord').disabled=!r;
+ $('pickScore').hidden=!otherRun;
+ if(!r)return;
+ const label=r===pending?L('待上传最高分','Best to post'):r===deviceBest&&!sharedBoard?L('本机最高分','Local best'):L('最近一局','Last run');
+ $('lastStats').textContent=[label,names[r.hero],pointsText(r.points),jumpsText(r.jumps)].join(' · ');
+ if(otherRun)$('pickScore').textContent=L('切换到','Switch to ')+(otherRun===lastRun||otherRun===recentLocal?L('最近一局','last run'):L('最高分','best'))+' · '+pointsText(otherRun.points);
+}
+$('pickScore').onclick=()=>{
+ if(!otherRun||isUploading)return;
+ [shownRun,otherRun]=[otherRun,shownRun];describeScore()
+};
+
 function openRun(){
  const seed=challenge?challenge.seed:(Math.random()*4294967296)>>>0;
- round={seed,hero:selected,moves:[],ticket:null,waiting:null};
+ round={seed,hero:selected,moves:[],ticket:null,waiting:null,started:Date.now()};
  makeNext=rules.route(seed,selected);
- {
+ if(hasServer){
   const client=round;
-  client.waiting=api('start',{seed}).then(t=>client.ticket=t).catch(()=>null)
+  client.waiting=api('start',{seed}).then(t=>{
+   if(!t?.id)throw Error('no ticket');
+   client.ticket=t;remember(client);return t
+  }).catch(()=>{client.failed=true;return null}).finally(()=>{
+   if(client===round)networkInfo();
+   if(leaders.open&&sharedBoard&&!isUploading&&shownRun===client)chooseScore()
+  })
  }
 }
 function closeRun(){
- lastRun=points>0?{...round,points,perfects,jumps}:null;
+ lastRun=points>0?Object.assign(round,{points,perfects,jumps}):null;
+ remember(lastRun);
  $('afterRank').hidden=false;
- $('afterRank').textContent=!lastRun?L("查看排行榜","View leaderboard"):L("上传成绩 · 查看排行榜","Post score & view ranks");
- $('inviteFriend').hidden=!lastRun;$('inviteFriend').textContent=L("发起同路线挑战","Challenge a friend");$('afterRank').onclick=openBoard
+ $('afterRank').textContent=!lastRun?L('查看排行榜','View leaderboard'):L('记录成绩 · 查看排行榜','Save score & view ranks');
+ $('inviteFriend').hidden=!lastRun;$('inviteFriend').textContent=L('发起同路线挑战','Challenge a friend');$('afterRank').onclick=openBoard;
+ networkInfo()
 }
+
 function localBoard(){
  let items=[];try{items=JSON.parse(read('friends')||'[]')}catch{}
  return Array.isArray(items)?items:[]
@@ -708,21 +857,20 @@ async function refreshScores(){
 }
 function openBoard(){
  if(leaders.open||!['over','menu'].includes(mode))return;
- returnFocus=document.activeElement;sharedBoard=true;leaders.showModal();drawRankTab()
+ returnFocus=document.activeElement;sharedBoard=!(lastRun?.failed&&mode==='over'&&(!pending||expired(pending)));leaders.showModal();drawRankTab()
 }
 function drawRankTab(){
  $('rankList').replaceChildren();
  $('rankTitle').textContent=sharedBoard?L("全球排行榜","Global leaderboard"):L("本机好友榜","Local leaderboard");
- $('scoreForm').hidden=!lastRun;
+ chooseScore();
  $('codeArea').hidden=sharedBoard;$('codebox').hidden=true;
- $('shareRecord').disabled=!lastRun;
+
  $('nickname').value=read('alias')||'';
- if(lastRun){
-  $('lastStats').textContent=L('最近一局　','Last run · ')+names[lastRun.hero]+' · '+pointsText(lastRun.points)+' · '+jumpsText(lastRun.jumps);
+ if(shownRun){
   $('submitRank').textContent=sharedBoard?L("上传成绩","Post score"):L("加入榜单","Save score");
   $('privacy').textContent=sharedBoard?L("主动上传后，昵称、角色、分数和跳数公开显示。请勿用真名。蓄力记录仅用于验分。","Posting makes your nickname, character, score and jumps public. Use a nickname, not your real name. Charge times are used to verify your score."):L("成绩仅保存在这个浏览器。复制成绩码后，可以发给朋友导入。","Scores stay in this browser. Send your score code to a friend to add it to their board.")
  }
- $('rankRules').textContent=sharedBoard?L("显示前 100 名。每个浏览器保留一条最高分，同分先到者优先。离开页面前请上传。切到本机好友榜可交换成绩码。","Top 100. One best score per browser. Earlier scores win ties. Post before leaving the page. Share codes on the local board."):L("按昵称保留最高分，同分先到者优先。榜单显示前 100 名，不会自动联网同步。","Top 100 on this browser. Best score per nickname. Earlier scores win ties. This board stays offline.");
+ $('rankRules').textContent=sharedBoard?L("显示前 100 名。每个浏览器保留一条最高分，同分先到者优先。待上传最高分在本机保留，开局后 24 小时内可上传。切到本机好友榜可交换成绩码。","Top 100. One best score per browser. Earlier scores win ties. Your best pending run stays here for up to 24 hours from the start. Share codes on the local board."):L("按昵称保留最高分，同分先到者优先。榜单显示前 100 名，不会自动联网同步。","Top 100 on this browser. Best score per nickname. Earlier scores win ties. This board stays offline.");
  const swap=el('button',sharedBoard?L("切换到本机好友榜  ›","View local scores  ›"):L("返回全球排行榜  ›","Back to global scores  ›"));
  swap.type='button';swap.style.cssText='color:#1652aa;font-weight:bold;padding:0;text-decoration:underline;text-underline-offset:3px';
  swap.onclick=()=>{if(!isUploading){sharedBoard=!sharedBoard;drawRankTab()}};
@@ -732,21 +880,21 @@ function drawRankTab(){
 function closeBoard(){leaders.close();if(returnFocus?.focus)returnFocus.focus({preventScroll:true})}
 $('leaderBtn').onclick=openBoard;$('rankClose').onclick=closeBoard;$('reloadRank').onclick=refreshScores;
 $('scoreForm').onsubmit=async ev=>{
- ev.preventDefault();if(!lastRun||isUploading)return;
- isUploading=true;let seq=++requestNo;const current=lastRun;
+ ev.preventDefault();if(!shownRun||isUploading)return;
+ isUploading=true;let seq=++requestNo;const current=shownRun;
  $('submitRank').disabled=true;
  try{
   const nick=rules.nickname($('nickname').value);
   save('alias',nick);let data;
   if(sharedBoard){
    message(L("正在核对成绩…","Checking your score…"));
-   await current.waiting;
    const ticket=current.ticket||await current.waiting;
    if(!ticket)throw Error(L("开局时未能连接服务器，请联网后重新开局。","You were offline at the start. Reconnect and start a new run to post a score."));
    const {seed,hero,points,moves}=current;
    data=await api('ranks',{seed,hero,points,moves,nick,ticket})
+   didPost(current);if(round===current||mode==='over')networkInfo();
   }else data=addRecord({...current,nick},true);
-  if(seq===requestNo)showScores(data)
+  if(seq===requestNo){describeScore();showScores(data)}
  }catch(e){message(e.message,true)}
  finally{isUploading=false;$('submitRank').disabled=false}
 };
@@ -762,10 +910,10 @@ function parseCode(str){
  }catch{throw Error(L("成绩码有误，请复制包含 SH1. 的完整内容。","Copy the entire code, including SH1. at the start."))}
 }
 $('shareRecord').onclick=async()=>{
- if(!lastRun)return;
+ if(!shownRun)return;
  try{
   let nick=rules.nickname($('nickname').value);save('alias',nick);
-  let code=makeCode(lastRun,nick);$('codebox').hidden=false;$('importCode').hidden=true;
+  let code=makeCode(shownRun,nick);$('codebox').hidden=false;$('importCode').hidden=true;
   $('scoreCode').value=code;$('scoreCode').readOnly=true;
   try{await navigator.clipboard.writeText(code);message(L("已复制，发给朋友就能导入。","Copied! Send the code to a friend."))}
   catch{$('scoreCode').focus();$('scoreCode').select();message(L("请复制下方已选中的成绩码。","Copy the selected score code below."))}
@@ -795,6 +943,7 @@ function hud(){
 }
 function meter(x){$('fill').style.width=x*100+'%';$('fill').style.background=x>.94?'#ff8175':''}
 function showMenu(v){
+ earlyMs=null;$('runNotice').hidden=true;$('netHint').hidden=true;
  $('locale').hidden=!v;
  $('raceURL').hidden=$('inviteFriend').hidden=true;$('leaderBtn').hidden=!v;$('afterRank').hidden=true;
  $('menu').hidden=!v;$('hud').hidden=v;$('help').hidden=!v;$('pause').hidden=v;$('overlay').hidden=true;paused=false;held=null
@@ -803,9 +952,10 @@ function home(){
  mode='menu';$('sky').style.transform='';showMenu(true);events=[];pick(selected);tone(490)
 }
 function start(){
- react('',0);openRun();region=transition=speechTime=stamps=met=chain=celebrate=0;grand=false;pathFx=null;$('talk').hidden=true;showMenu(false);oldBest=best;points=streak=jumps=perfects=0;shield=false;events=[];tiles=[{x:0,y:0,k:8,r:78}];tiles.push(makeNext(tiles[0],1));feet={x:0,y:0};cam=frame();mode='ready';clock=power=0;hud();tone(523);tone(784,.16,.05,.1)
+ react('',0);openRun();region=transition=speechTime=stamps=met=chain=celebrate=0;grand=false;pathFx=null;$('talk').hidden=true;showMenu(false);oldBest=best;points=streak=jumps=perfects=0;shield=false;events=[];tiles=[{x:0,y:0,k:8,r:78}];tiles.push(makeNext(tiles[0],1));feet={x:0,y:0};cam=frame();mode='ready';clock=power=0;hud();networkInfo();tone(523);tone(784,.16,.05,.1)
 }
 function dialog(title,content,label,callback,menu=false){
+ $('overlay').dataset.end=mode==='over'?'yes':'no';$('runNotice').hidden=true;
  $('raceURL').hidden=$('inviteFriend').hidden=$('afterRank').hidden=true;paused=true;$('heading').textContent=title;$('copy').innerHTML=content;$('yes').textContent=label;$('overlay').hidden=false;$('yes').onclick=()=>{paused=false;$('overlay').hidden=true;callback()};$('home').hidden=menu;
 }
 function pause(){
@@ -815,16 +965,20 @@ function pause(){
 $('pause').onclick=pause;$('home').onclick=home;$('start').onclick=start;
 $('help').onclick=()=>dialog(L("怎么玩？","How to play"),L("<p><strong>按住屏幕或空格</strong>蓄力，松开起跳。按得越久，跳得越远。前 3 跳有落点提示。</p><p>落台得 1 分。<strong>连续踩中圆心</strong>依次得 2、4、6、8、10 分，之后每次 10 分。每连中 3 次可获得一层防坠护盾，最多存一层。</p><p>六种金环 AI 台<strong>额外加 5 分</strong>，跳到同名台本跳总分翻倍。每 10 跳换景，连中 5 次解锁彩虹尾迹。踩空会消耗护盾，没护盾时本局结束。</p><p>每段 10 跳，完成左上角的目标能摘一颗星，星星单独计数。每百跳都有烟花。结算时点<strong>发起同路线挑战</strong>，朋友能用同一角色跳这条路。换角色即可退出挑战。</p><small>同人游戏 · 角色立绘 © <a href=\"https://github.com/lokicorvus/crosspet\" target=\"_blank\" rel=\"noopener\">CrossPet</a> · 设定来自上善无形、ZipZipPipe 与社区。原图未修改。<br><a href=\"LICENSE.md\" target=\"_blank\">CC BY-NC-SA 4.0 署名与授权</a>　<a href=\"icons-license.txt\" target=\"_blank\">图标 © LobeHub</a></small>","<p><strong>Hold the screen or Space</strong> to charge. Release to jump. Hold longer to go farther. The dot shows where you’ll land for your first three jumps.</p><p>Land for 1 point. Hit the center in a row to score <strong>2, 4, 6, 8, then 10</strong> points per jump. Every third center in a streak earns a shield. You can hold one. A shield saves you from a fall. Land five centers in a row for a rainbow trail.</p><p>Gold-ringed AI platforms add <strong>5 points</strong>. Match your buddy’s platform to double the whole jump score.</p><p>The sky changes every ten jumps. Complete the goal at the top left to earn a star. Stars count separately. Every 100 jumps, look up for fireworks!</p><p>After a run, tap <strong>Challenge a friend</strong> to share your route and buddy. Change buddies to exit a challenge.</p><small>Fan game · Character art © <a href=\"https://github.com/lokicorvus/crosspet\" target=\"_blank\" rel=\"noopener\">CrossPet</a> · Original designs by Shangshan Wuxing, ZipZipPipe and the community. Artwork unchanged.<br><a href=\"LICENSE.md\" target=\"_blank\">CC BY-NC-SA 4.0 credits</a> · <a href=\"icons-license.txt\" target=\"_blank\">Icons © LobeHub</a></small>"),L("知道了","Got it"),()=>{},true);
 function strength(t){return clamp(t/1130,0,1)}
+let earlyMs=null;
 function press(key){
- if(mode!=='ready'||paused||held!==null)return;
- react('',0);held=key;mode='charging';launch=now();power=0;lastTick=-1;tone(240,.11,.035)
+ if((mode!=='ready'&&mode!=='pan')||paused||held!==null||earlyMs!==null)return;
+ react('',0);held=key;if(mode==='ready')mode='charging';launch=now();power=0;lastTick=-1;tone(240,.11,.035)
 }
 function cancel(){
- if(mode==='charging'){mode='ready';meter(0);power=0}held=null
+ if(mode==='charging')mode='ready';if(mode==='ready'||mode==='pan'){meter(0);power=0}held=null;earlyMs=null
 }
 function release(key){
- if(held!==key||mode!=='charging'||paused)return;
- held=null;let ms=clamp(Math.round(now()-launch),0,1130);round.moves.push(ms);power=strength(ms);meter(power);
+ if(held!==key||(mode!=='charging'&&mode!=='pan')||paused)return;
+ held=null;let ms=clamp(Math.round(now()-launch),0,1130);if(mode==='pan'){earlyMs=ms;power=strength(ms);meter(power);return}fireJump(ms)
+}
+function fireJump(ms){
+ round.moves.push(ms);power=strength(ms);meter(power);
  let b=tiles.at(-1);dest=lerpPt(feet,b,power*MAX/delta(feet,b));clock=0;mode='air';pathFx={a:feet,b:dest,combo:streak,d:335+210*power,age:0,height:77+80*power};tone(330,.21,.06,0,920)
 }
 cv.onpointerdown=e=>{if(e.button!==0||!e.isPrimary)return;e.preventDefault();cv.setPointerCapture?.(e.pointerId);press(e.pointerId)};
@@ -876,14 +1030,14 @@ function step(ms,t){
  celebrate=Math.max(0,celebrate-ms);remaining=Math.max(0,remaining-ms);reactionAge+=ms;clock+=ms;transition=Math.max(0,transition-ms);
  if(pathFx&&(pathFx.age+=ms)>pathFx.d+335)pathFx=null;
  if(speechTime>0){speechTime-=ms;$('talk').style.opacity=Math.min(1,Math.max(0,speechTime/200));if(speechTime<=0)$('talk').hidden=true}
- if(mode==='charging'){
+ if(mode==='charging'||(mode==='pan'&&held!==null)){
   power=strength(t-launch);meter(power);
   let tick=Math.floor(power*10);if(tick!==lastTick){lastTick=tick;tone(260+tick*46,.085,.024)}
  }
  if(mode==='air'&&clock>=335+210*power)land();
  else if(mode==='pan'){
   let f=ease(clamp(clock/430,0,1));cam=lerpPt(fromCam,frame(),f);
-  if(f===1){mode='ready';clock=0}
+  if(f===1){clock=0;mode=held!==null?'charging':'ready';if(earlyMs!==null){const ms=earlyMs;earlyMs=null;fireJump(ms)}}
  }else if(mode==='fall'&&clock>590)finish();
  else if(mode==='rescue'&&clock>=610){mode='ready';feet={...tiles.at(-2)};clock=0;react('saved',960);hud();burst(feet,L("护盾救援","Shield save!"));say(names[selected],rescueLines[selected],own[selected]);tone(820)}
  events.forEach(e=>e.t+=ms);events=events.filter(e=>e.t<940)
@@ -895,7 +1049,7 @@ function render(t){
  c.save();c.translate(W/2,H*.645);c.scale(scale,scale);
  const X=p=>p.x-cam.x,Y=p=>(p.y-cam.y)*ys;
  let p=feet,z=0,rot=0,sq=Math.sin(t*.005)*.014,alpha=1;
- if(mode==='charging')sq=.06+.21*power;
+ if(mode==='charging'||(mode==='pan'&&held!==null))sq=.06+.21*power;
  if(mode==='air'){
   let u=clamp(clock/(335+210*power),0,1);p=lerpPt(feet,dest,u);z=(77+80*power)*4*u*(1-u);
   rot=Math.sign(dest.x-feet.x)*.23*Math.sin(Math.PI*u);sq=-.1*Math.sin(u*Math.PI*2)
@@ -926,7 +1080,7 @@ function render(t){
     c.lineWidth=4;c.strokeStyle='#a45c0a';c.strokeText(badge,0,0);c.fillStyle='#fff59d';c.fillText(badge,0,0);c.restore()
   }
  }
- if(mode==='charging'){
+ if(mode==='charging'||(mode==='pan'&&held!==null)){
   let L=delta(feet,b),to=lerpPt(feet,b,power*MAX/L),guided=jumps<3;
   for(let j=1;j<=(guided?11:6);j++){
    let u=j/12,q=lerpPt(feet,to,u);
