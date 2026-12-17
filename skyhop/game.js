@@ -2,7 +2,74 @@
 const $=s=>document.getElementById(s),cv=$('game'),c=cv.getContext('2d'),TAU=2*Math.PI;
 const clamp=(a,l,h)=>Math.max(l,Math.min(h,a)),mix=(a,b,t)=>a+(b-a)*t,rand=(a,b)=>mix(a,b,Math.random()),ease=t=>t*t*(3-2*t);
 const save=(k,v)=>{try{localStorage.setItem('skyhop1.'+k,v)}catch{}},read=k=>{try{return localStorage.getItem('skyhop1.'+k)}catch{return null}};
-const names=['DeepSeek','Gemini','ChatGPT','Claude','Grok','豆包'],art=['deepseek_idle','gemini_thinking','gpt_running','claude_thinking-2','grok_idle','doubao_idle'],colors=['#7dc2ff','#c694ff','#a4eddd','#ffbf7b','#ffb0d5','#acdaff'];
+const savedLocale=read('language');
+let english=savedLocale==='en'||(savedLocale!=='zh'&&!/^zh(?:-|$)/i.test(typeof navigator==='undefined'?'zh':navigator.language||'zh'));
+const L=(zh,en)=>english?en:zh;
+const jumpsText=n=>english?n+(n===1?' jump':' jumps'):n+' 跳';
+const pointsText=n=>english?n+(n===1?' pt':' pts'):n+' 分';
+function serverMessage(msg){
+ if(!english)return msg;
+ return errorTranslations[msg]||'Unable to post this run. Please try again.'
+}
+const errorTranslations={
+ "请从游戏页面打开": "Open the game to continue.",
+ "请求格式不符": "Invalid request.",
+ "对局数据有误": "Invalid run data.",
+ "无法识别玩家": "Couldn’t identify this player.",
+ "请求太频繁，请稍后再试": "Too many requests. Try again shortly.",
+ "无效的对局": "Invalid run.",
+ "开局太频繁，请稍后再试": "Too many starts. Try again in a minute.",
+ "开局凭证不符": "Invalid run ticket. Start a new run.",
+ "成绩与对局记录不符": "The score doesn’t match the replay.",
+ "对局凭证不匹配": "Run ticket mismatch. Try again in the original browser.",
+ "这局已过期，请重新开始": "This run expired. Start a new one.",
+ "对局时长不符": "Run time doesn’t match the replay.",
+ "暂时无法读写榜单，请稍后重试": "Leaderboard unavailable. Try again shortly.",
+ "没有这个页面": "Page not found.",
+ "请从游戏页面提交": "Post from the game page.",
+ "提交太频繁，一分钟后再试": "Too many attempts. Try again in a minute.",
+ "对局记录太长": "Run data is too long.",
+ "提交格式有误": "Invalid submission.",
+ "无效对局": "Invalid run.",
+ "对局凭证不匹配，请在原浏览器再玩一局": "Start a new run in the original browser.",
+ "这局已超过 24 小时，请再玩一局": "This run is over 24 hours old. Start a new run.",
+ "请填写昵称": "Enter a nickname.",
+ "昵称用 1–12 个汉字、字母或数字": "Use 1–12 letters or numbers. Spaces, dots, hyphens and underscores are allowed.",
+ "无效的对局记录": "Invalid run.",
+ "蓄力记录无效": "Invalid charge times.",
+ "至少成功落台一次才能上榜": "Land at least one jump to post a score.",
+ "对局未结束": "Finish your run first."
+};
+const names=['DeepSeek','Gemini','ChatGPT','Claude','Grok',''],art=['deepseek_idle','gemini_thinking','gpt_running','claude_thinking-2','grok_idle','doubao_idle'],colors=['#7dc2ff','#c694ff','#a4eddd','#ffbf7b','#ffb0d5','#acdaff'];
+let biomes,hosts,speech,rescueLines,missLines,paints,views;
+function setWords(){
+ names[5]=L("豆包","Doubao");
+ biomes=[L("风车云海","Windmill Sky"),L("橘子落日","Citrus Sunset"),L("月夜群岛","Moonlit Isles"),L("极光雪峰","Aurora Peaks"),L("星环漫游","Star Rings"),L("银河之眼","Galaxy’s Eye")];
+ hosts={0:'Claude',1:'ChatGPT',2:'Grok',3:'Gemini',9:'DeepSeek',10:L("豆包","Doubao")};
+ speech={
+ 0:[[L("检测到异常精准。封你个跳神。","Suspiciously precise. Jump god confirmed."),L("我得坦诚地说，你跳得比我准。","Honestly, your aim beats mine."),L("封号？这次给你封个冠军。","Banned? No, crowned.")],[L("臣妾做不到？我偏跳给你看。","Can’t do it? Watch me."),L("这次就不封你了。","I’ll let that one slide."),L("已仔细审查，鞋尖在线内。","Reviewed. Both toes are in.")],[L("请证明你是真人。再跳一次。","Prove you’re human. Jump again."),L("检测到跨平台登录。","Cross-platform login detected."),L("你是个好人。下一位。","You’re great. Next!")]],
+ 1:[[L("你这一下，抓住了问题的核心。","You got right to the point."),L("如果你愿意，我还能再跳一次。","If you’d like, I can jump again."),L("你说得对，圆心确实在中间。","You’re right. The center is in the middle.")],[L("我来帮你捋一下，脚还在台上。","Let’s unpack this. You’re still on."),L("差一点。我懂，我接住了。","Close call. I’ve got you."),L("你说得对，我刚才算错了。","You’re right. My math was off.")],[L("如果你愿意，我可以拆成三步。","I can break that down in three hops."),L("我懂，你只是想蹭点分。","I get it. You’re here for the points."),L("我先说结论，能站。","Short answer? You landed.")]],
+ 2:[[L("来了，Gemini 不敢我敢。","Gemini wouldn’t dare. I would."),L("今天凭实力挣的面子。","That’s how you earn bragging rights."),L("看吧，我就说能跳。","Told you I could jump.")],[L("过两天凭本事丢掉。","Give me two days. I’ll blow it."),L("能力可以有波动，颜值必须稳定。","My aim varies. My looks don’t."),L("别慌，刚才那是节目效果。","Relax. That was for the clip.")],[L("这瓜保熟，我就在现场。","I was there. The gossip checks out."),L("等等，我去查证一下。","Hang on, let me fact-check that."),L("跳得不错，谁教你的？","Nice hop. Who taught you?")]],
+ 3:[[L("极其！极其！极其精准！","Extremely. Extremely. Accurate."),L("这落点，极其有品。","An exceptionally stylish landing."),L("极其合理，建议再来一次。","Extremely reasonable. Again!")],[L("极其惊险，极其优雅。","Extremely risky. Extremely chic."),L("我宣布，鞋尖也算脚。","I declare toes count as feet."),L("极其接近……台子外面。","Extremely close… to falling off.")],[L("极其眼熟，你刚去过 GPT 那儿？","You look familiar. Just visited GPT?"),L("极其丝滑，已为你点赞。","Extremely smooth. Liked."),L("极其大胆，我喜欢。","Extremely bold. I’m in.")]],
+ 9:[[L("已深度思考 0 秒。正中。","Thought for 0 seconds. Bullseye."),L("好的，用户想跳到圆心。","Okay, the user wants the center."),L("666，这一跳有点东西。","Okay, that was a flex.")],[L("让我重新思考一下……","Let me rethink that…"),L("服务器繁忙，先站稳。","Server busy. Stay right there."),L("已知鞋底与平台有交集。","Shoe and platform intersect.")],[L("好的，用户似乎想蹭 5 分。","The user appears to want 5 points."),L("让我想想……你已经跳上来了。","Let me think… Oh, you’re here."),L("服务器繁忙，加分照常。","Server busy. Bonus still works.")]],
+ 10:[[L("哎呀妈呀，正中间儿！","Oh my gosh, dead center!"),L("谁家豆包这么争气呀！","Who’s a clever little bean?"),L("你瞅瞅，这小落点！","Look at that tiny landing!")],[L("到家啦，抱一个！","You’re home! Hugs!"),L("站稳喽，咱再蹦一个！","Steady now. One more hop!"),L("踩着边儿也算，嘿嘿。","The edge counts too, hehe.")],[L("你真是人间清醒！","You’ve got it all figured out!"),L("哎呀妈呀，可算把你盼来了！","Finally! I’ve been waiting for you!"),L("你就放心跳吧，我搁这儿呢！","Go on, jump! I’m right here.")]]
+};
+ rescueLines=[L("已切换备用服务器。","Backup server online."),L("极其危险，捞你一把。","Extremely close. Got you!"),L("这次我稳稳接住你了。","I’ve got you. Safe and sound."),L("申诉通过，恢复本局。","Appeal approved. Carry on."),L("都说了，我有后手。","Told you I had a plan B."),L("薅住啦！吓我一跳。","Phew! Caught you by the collar!")];
+ missLines=[L("服务器繁忙，稍后再跳。","Server busy. Please jump again later."),L("极其遗憾，极其想再来。","Extremely sad. Extremely ready for a rematch."),L("本次起跳额度已用完。","You’ve reached your jump limit."),L("你的滞空权限已被暂停。","Your flight privileges have been suspended."),L("面子这不就丢回来了。","There go my bragging rights."),L("哎呀妈呀，谁把地挪走了？","Hey! Who moved the ground?")];
+ paints=[
+ [L("蜜桃","Peach"),'#65368d','#fc8f96','#ffe4a2','#613767','#ffd38e'],
+ [L("琉璃","Azure"),'#101556','#416de4','#89ffff','#182558','#8fffff'],
+ [L("青柠","Lime"),'#06799b','#77dfce','#fff3b6','#126785','#fcffa6'],
+ [L("玫瑰","Rose"),'#2b174e','#ca428d','#ffc8ac','#401856','#ffa9a0'],
+ [L("薄暮","Dusk"),'#142877','#9776ef','#ffcdde','#382364','#ebb3ff'],
+ [L("冰蓝","Ice"),'#283999','#51bcfc','#ecffff','#23458b','#b0fffe'],
+ [L("鎏金","Gold"),'#a5386a','#fe9770','#ffefa9','#813657','#fff78c'],
+ [L("墨绿","Jade"),'#091d4e','#097d95','#bbf4d3','#102e59','#65ffce'],
+ [L("鸢尾","Iris"),'#211551','#714bd1','#ff9dd1','#271449','#ffaff5']
+];
+ views=[L("灯市","Lanterns"),L("星港","Starport"),L("潮汐","Tides"),L("雪岭","Peaks"),L("浮岛","Isles"),L("晶谷","Crystals")];
+}
+setWords();
 const img=src=>{let a=new Image();a.src=src;return a};
 const sprite=name=>img(typeof embedded==='undefined'?name+'.webp':embedded[name]);
 const players=art.map(sprite);
@@ -37,33 +104,26 @@ function tone(f,d=.13,gain=.055,delay=0,end=f){
  o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+.01)
  }catch{}
 }
-function soundIcon(){$('waves').setAttribute('d',sound?'M15 8q4 4 0 8M18 5q7 7 0 14':'M16 9l6 6M22 9l-6 6');$('audio').setAttribute('aria-label',sound?'关闭音效':'开启音效')}
+function soundIcon(){$('waves').setAttribute('d',sound?'M15 8q4 4 0 8M18 5q7 7 0 14':'M16 9l6 6M22 9l-6 6');$('audio').setAttribute('aria-label',sound?L("关闭音效","Mute sound"):L("开启音效","Turn sound on"))}
 $('audio').onclick=()=>{sound=!sound;soundIcon();save('sound',sound?'on':'off');tone(680)};soundIcon();
 $('best').textContent=best;
 let switched=0;
 function pick(i){selected=i;switched=performance.now();save('pick',i);[...$('choices').children].forEach((e,j)=>e.setAttribute('aria-pressed',i===j))}
 for(let i=0;i<=names.length;i++){
  let b=document.createElement('button');b.className='choice'+(i===names.length?' dice':'');b.style.setProperty('--t',colors[i]||'#cfe6ff');
- b.innerHTML=(i<names.length?'<div class="portrait"><img alt="" draggable="false" src="'+art[i]+'.webp"></div>':'<svg viewBox="0 0 40 40"><rect x="3" y="3" width="34" height="34" rx="8" fill="#508af0" stroke="white" stroke-width="2"/><g fill="white"><circle cx="12" cy="12" r="3.2"/><circle cx="28" cy="12" r="3.2"/><circle cx="20" cy="20" r="3.2"/><circle cx="12" cy="28" r="3.2"/><circle cx="28" cy="28" r="3.2"/></g></svg>')+'<b>'+(names[i]||'随机')+'</b>';
+ b.innerHTML=(i<names.length?'<div class="portrait"><img alt="" draggable="false" src="'+art[i]+'.webp"></div>':'<svg viewBox="0 0 40 40"><rect x="3" y="3" width="34" height="34" rx="8" fill="#508af0" stroke="white" stroke-width="2"/><g fill="white"><circle cx="12" cy="12" r="3.2"/><circle cx="28" cy="12" r="3.2"/><circle cx="20" cy="20" r="3.2"/><circle cx="12" cy="28" r="3.2"/><circle cx="28" cy="28" r="3.2"/></g></svg>')+'<b>'+(names[i]||L("随机","Random"))+'</b>';
  b.onclick=()=>{if(challenge&&i!==challenge.hero)leaveRace();pick(i===names.length?(selected+1+Math.floor(Math.random()*(names.length-1)))%names.length:i);tone([523,587,659,784,880,988][selected])};$('choices').appendChild(b)
 }
 pick(selected);
 const colorsets=[
  ['#ff6d41','#ffae6c','#ab3947','#fff4df'],['#06bf93','#82f9bc','#067782','#e0fff2'],['#423e65','#abb0d3','#202343','#ecefff'],['#8263ff','#95d9ff','#5845c4','#fff0ff'],
  ['#fc6da9','#ffbbd4','#b4468b','#fff2f6'],['#fe9e25','#ffde66','#c06520','#fff7d6'],['#358af5','#76eaff','#335ac6','#e3faff'],['#9a73e9','#e2aeff','#604abd','#f8efff'],['#3d98ff','#95f6ff','#275dbd','#d7faff'],['#286bf7','#62ddff','#173595','#e2f9ff'],['#9ba9ff','#f6dcff','#5049a7','#fff7fa']];
-const biomes=['风车云海','橘子落日','月夜群岛','极光雪峰','星环漫游','银河之眼'];
+
 const atlas=img('atlas.png'), own=[9,3,1,0,2,10], specials=[0,1,2,3,9,10],isAI=k=>specials.includes(k);
-const hosts={0:'Claude',1:'ChatGPT',2:'Grok',3:'Gemini',9:'DeepSeek',10:'豆包'};
-const speech={
- 0:[['检测到异常精准。封你个跳神。','我得坦诚地说，你跳得比我准。','封号？这次给你封个冠军。'],['臣妾做不到？我偏跳给你看。','这次就不封你了。','已仔细审查，鞋尖在线内。'],['请证明你是真人。再跳一次。','检测到跨平台登录。','你是个好人。下一位。']],
- 1:[['你这一下，抓住了问题的核心。','如果你愿意，我还能再跳一次。','你说得对，圆心确实在中间。'],['我来帮你捋一下，脚还在台上。','差一点。我懂，我接住了。','你说得对，我刚才算错了。'],['如果你愿意，我可以拆成三步。','我懂，你只是想蹭点分。','我先说结论，能站。']],
- 2:[['来了，Gemini 不敢我敢。','今天凭实力挣的面子。','看吧，我就说能跳。'],['过两天凭本事丢掉。','能力可以有波动，颜值必须稳定。','别慌，刚才那是节目效果。'],['这瓜保熟，我就在现场。','等等，我去查证一下。','跳得不错，谁教你的？']],
- 3:[['极其！极其！极其精准！','这落点，极其有品。','极其合理，建议再来一次。'],['极其惊险，极其优雅。','我宣布，鞋尖也算脚。','极其接近……台子外面。'],['极其眼熟，你刚去过 GPT 那儿？','极其丝滑，已为你点赞。','极其大胆，我喜欢。']],
- 9:[['已深度思考 0 秒。正中。','好的，用户想跳到圆心。','666，这一跳有点东西。'],['让我重新思考一下……','服务器繁忙，先站稳。','已知鞋底与平台有交集。'],['好的，用户似乎想蹭 5 分。','让我想想……你已经跳上来了。','服务器繁忙，加分照常。']],
- 10:[['哎呀妈呀，正中间儿！','谁家豆包这么争气呀！','你瞅瞅，这小落点！'],['到家啦，抱一个！','站稳喽，咱再蹦一个！','踩着边儿也算，嘿嘿。'],['你真是人间清醒！','哎呀妈呀，可算把你盼来了！','你就放心跳吧，我搁这儿呢！']]
-};
-const rescueLines=['已切换备用服务器。','极其危险，捞你一把。','这次我稳稳接住你了。','申诉通过，恢复本局。','都说了，我有后手。','薅住啦！吓我一跳。'];
-const missLines=['服务器繁忙，稍后再跳。','极其遗憾，极其想再来。','本次起跳额度已用完。','你的滞空权限已被暂停。','面子这不就丢回来了。','哎呀妈呀，谁把地挪走了？'];
+
+
+
+
 const cursors={};
 let speechTime=0,region=0,transition=0,pathFx=null;
 function say(name,phrase,k){
@@ -77,18 +137,8 @@ function greet(k,hit,match){
 }
 // Scenery has a separate RNG so drawing, resizing and weather never affect jump distances.
 const chapterSize=10;
-const paints=[
- ['蜜桃','#65368d','#fc8f96','#ffe4a2','#613767','#ffd38e'],
- ['琉璃','#101556','#416de4','#89ffff','#182558','#8fffff'],
- ['青柠','#06799b','#77dfce','#fff3b6','#126785','#fcffa6'],
- ['玫瑰','#2b174e','#ca428d','#ffc8ac','#401856','#ffa9a0'],
- ['薄暮','#142877','#9776ef','#ffcdde','#382364','#ebb3ff'],
- ['冰蓝','#283999','#51bcfc','#ecffff','#23458b','#b0fffe'],
- ['鎏金','#a5386a','#fe9770','#ffefa9','#813657','#fff78c'],
- ['墨绿','#091d4e','#097d95','#bbf4d3','#102e59','#65ffce'],
- ['鸢尾','#211551','#714bd1','#ff9dd1','#271449','#ffaff5']
-];
-const views=['灯市','星港','潮汐','雪岭','浮岛','晶谷'];
+
+
 function dice32(seed){
  let v=seed>>>0;
  return ()=>{v=v+0x6D2B79F5|0;let a=Math.imul(v^v>>>15,v|1);a^=a+Math.imul(a^a>>>7,a|61);return ((a^a>>>14)>>>0)/4294967296}
@@ -96,7 +146,7 @@ function dice32(seed){
 function world(i){
  const seed=round.seed, n=i-6, kind=((n+seed%6)%6+6)%6;
  const palette=(Math.floor(seed/8)%9+4*n+Math.floor(n/6)+900)%9;
- return {key:(seed^Math.imul(i+1,0x9e3779b1))>>>0,kind,palette,weather:(Math.floor(seed/23)+3*i+Math.floor(i/4))%5,name:biomes[i]||paints[palette][0]+views[kind]}
+ return {key:(seed^Math.imul(i+1,0x9e3779b1))>>>0,kind,palette,weather:(Math.floor(seed/23)+3*i+Math.floor(i/4))%5,name:biomes[i]||paints[palette][0]+L('',' ')+views[kind]}
 }
 let skyCache=[];
 function panorama(w){
@@ -207,7 +257,7 @@ function panorama(w){
 let grand=false,stamps=0,met=0,chain=0,celebrate=0;
 function objective(i){
  const id=i===0?0:1+(i-1)%4;
- return {id,goal:[2,2,2,4,3][id],label:['正中','连中','正中 AI 台','正中','连中'][id]}
+ return {id,goal:[2,2,2,4,3][id],label:[L("正中","Centers"),L("连中","Streak"),L("正中 AI 台","AI centers"),L("正中","Centers"),L("连中","Streak")][id]}
 }
 function stamp(hit,ai){
  const {id,goal}=objective(region);
@@ -255,10 +305,10 @@ function updateStage(){
  let v=Math.floor(jumps/chapterSize);
  if(v>region){transition=1500;met=chain=0;tone(1046,.36,.065,.24);tone(1318,.36,.055,.41)}
  region=v;
- $('stage').textContent=world(v).name+' · '+jumps+' 跳';
+ $('stage').textContent=world(v).name+' · '+jumpsText(jumps);
  $('progress').style.width=(10*(jumps%10))+'%';
  let task=objective(v);
- $('mission').textContent=(met>=task.goal?'★ 已摘星':task.label+' '+met+'/'+task.goal)+'  ·  ★'+stamps;
+ $('mission').textContent=(met>=task.goal?L("★ 已摘星","★ Star earned"):task.label+' '+met+'/'+task.goal)+'  ·  ★'+stamps;
 }
 function viewSky(t){
  if(mode==='menu')return;
@@ -473,19 +523,19 @@ function skyRules(){
   }
  }
  function nickname(raw){
-  if(typeof raw!=='string')throw Error('请填写昵称');
+  if(typeof raw!=='string')throw Error(L("请填写昵称","Enter a nickname."));
   let s=raw.normalize('NFKC').trim().replace(/ +/g,' ');
-  if(!/^[\p{L}\p{N} _·.-]{1,12}$/u.test(s)||!/[\p{L}\p{N}]/u.test(s))throw Error('昵称用 1–12 个汉字、字母或数字');
+  if(!/^[\p{L}\p{N} _·.-]{1,12}$/u.test(s)||!/[\p{L}\p{N}]/u.test(s))throw Error(L("昵称用 1–12 个汉字、字母或数字","Use 1–12 letters or numbers. Spaces, dots, hyphens and underscores are allowed."));
   return s;
  }
  function verify(run){
   const {hero,seed,moves}=run;
-  if(!Number.isInteger(hero)||hero<0||hero>=own.length||!Number.isInteger(seed)||seed<0||seed>4294967295||!Array.isArray(moves)||!moves.length||moves.length>4096)throw Error('无效的对局记录');
+  if(!Number.isInteger(hero)||hero<0||hero>=own.length||!Number.isInteger(seed)||seed<0||seed>4294967295||!Array.isArray(moves)||!moves.length||moves.length>4096)throw Error(L("无效的对局记录","Invalid run."));
   const next=route(seed,hero),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
   let a={x:0,y:0,r:78,k:8},b=next(a,1),feet=a,points=0,jumps=0,perfects=0,streak=0,shield=false,elapsed=0;
   for(let i=0;i<moves.length;i++){
    const ms=moves[i];
-   if(!Number.isInteger(ms)||ms<0||ms>1130)throw Error('蓄力记录无效');
+   if(!Number.isInteger(ms)||ms<0||ms>1130)throw Error(L("蓄力记录无效","Invalid charge times."));
    let power=ms/1130,q=power*426/dist(feet,b);
    let dst={x:feet.x+(b.x-feet.x)*q,y:feet.y+(b.y-feet.y)*q};
    elapsed+=ms+335+210*power;
@@ -498,11 +548,11 @@ function skyRules(){
    }else if(dist(dst,a)<=a.r){feet=dst}
    else if(shield){shield=false;feet=a;streak=0;elapsed+=610}
    else {
-    if(i!==moves.length-1||!jumps)throw Error('至少成功落台一次才能上榜');
+    if(i!==moves.length-1||!jumps)throw Error(L("至少成功落台一次才能上榜","Land at least one jump to post a score."));
     return {hero,points,jumps,perfects,elapsed:Math.floor(elapsed)}
    }
   }
-  throw Error('对局未结束')
+  throw Error(L("对局未结束","Finish your run first."))
  }
  return {route,verify,nickname}
 }
@@ -524,9 +574,9 @@ async function api(path,body){
   const action=path==='start'?'start':body?'submit':'list';
   const r=await fetch(cloudEndpoint,{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',headers:{'Content-Type':'application/json','X-Sky-Hop':'1'},body:JSON.stringify({...body,action,player:cloudPlayer}),signal:ctl.signal});
   const v=await r.json();
-  if(!r.ok)return Promise.reject(new Error(v.error||'暂时无法使用云端榜'));
+  if(!r.ok)return Promise.reject(new Error(v.error?serverMessage(v.error):L("暂时无法使用云端榜","The global leaderboard is unavailable.")));
   return v
- }catch{throw Error('没连上云端榜，请检查网络后重试。')}finally{clearTimeout(timer)}
+ }catch{throw Error(L("没连上云端榜，请检查网络后重试。","Couldn’t reach the global leaderboard. Check your connection and try again."))}finally{clearTimeout(timer)}
 }
 const playURL='https://yiq74773-eng.github.io/qin/skyhop/';
 function invitation(hash){
@@ -538,7 +588,7 @@ let challenge=invitation(typeof location==='undefined'?'':location.hash);
 function showRace(){
  if(challenge){
   pick(challenge.hero);
-  $('invite').hidden=false;$('invite').textContent='同路挑战 · 超过 '+challenge.goal+' 跳　×';
+  $('invite').hidden=false;$('invite').textContent=L('同路挑战 · 超过 '+challenge.goal+' 跳　×','Beat '+jumpsText(challenge.goal)+'　×');
   $('invite').onclick=leaveRace
  }
 }
@@ -551,15 +601,46 @@ function challengeURL(run){
 }
 async function sendRace(){
  if(!lastRun)return;
- const url=challengeURL(lastRun),msg='我用'+names[lastRun.hero]+'跳了 '+lastRun.jumps+' 步。来跳同一条路，看看你能不能超过我！';
+ const url=challengeURL(lastRun),msg=L('我用'+names[lastRun.hero]+'跳了 '+lastRun.jumps+' 步。来跳同一条路，看看你能不能超过我！','I made '+jumpsText(lastRun.jumps)+' with '+names[lastRun.hero]+'! Can you beat me on the same route?');
  if(typeof navigator!=='undefined'&&navigator.share){
-  try{await navigator.share({title:'云朵蹦蹦',text:msg,url});return}catch(e){if(e.name==='AbortError')return}
+  try{await navigator.share({title:L("云朵蹦蹦","Sky Hop"),text:msg,url});return}catch(e){if(e.name==='AbortError')return}
  }
- try{await navigator.clipboard.writeText(url);$('inviteFriend').textContent='链接已复制，发给朋友吧'}
+ try{await navigator.clipboard.writeText(url);$('inviteFriend').textContent=L("链接已复制，发给朋友吧","Link copied! Send it to a friend.")}
  catch{$('raceURL').hidden=false;$('raceURL').value=url;$('raceURL').focus();$('raceURL').select()}
 }
 $('inviteFriend').onclick=sendRace;
 showRace();
+function renderLanguage(){
+ if(!document.documentElement)return;
+ document.documentElement.lang=L('zh-CN','en');
+ document.title=L('云朵蹦蹦 · Sky Hop','Sky Hop · AI Jump Game');
+ const meta=document.querySelector('meta[name="description"]');
+ meta.content=L('和六位 AI 搭档一起跃过云海。每十跳换一片天空，看看谁能先跳到一百步！','Jump through the clouds with six AI buddies. A new sky every ten jumps. Who can reach 100 first?');
+ const ui={
+  bestLabel:['最佳','Best'],boardLabel:['排行榜','Ranks'],brandOne:['云朵','SKY'],brandTwo:['蹦蹦','HOP'],
+  brandSub:['✦　SKY HOP　✦','✦　AI ARCADE　✦'],chooseLabel:['选择你的搭档','Choose your buddy'],startLabel:['开始游戏','Play'],menuHint:['按住蓄力，松开起跳','Hold to charge, release to jump'],
+  home:['重新选角','Choose another buddy'],rankTitle:['云端排行榜','Leaderboard'],submitRank:['上传成绩','Post score'],afterRank:['上传成绩','Post score'],
+  reloadRank:['刷新','Refresh'],shareRecord:['复制本局成绩码','Copy score code'],enterCode:['导入好友成绩','Import a score'],importCode:['确认导入','Import']
+ };
+ for(const [id,pair] of Object.entries(ui))$(id).textContent=L(...pair);
+ const labels={game:['云朵蹦蹦，长按蓄力，松开跳跃','Sky Hop. Hold to charge, release to jump.'],help:['玩法说明','How to play'],pause:['暂停','Pause'],raceURL:['复制挑战链接','Copy challenge link'],rankClose:['关闭排行榜','Close leaderboard'],nickname:['上榜昵称','Leaderboard nickname'],scoreCode:['成绩码','Score code'],locale:['语言','Language']};
+ for(const [id,pair] of Object.entries(labels))$(id).setAttribute('aria-label',L(...pair));
+ $('nickname').placeholder=L('填写昵称','Nickname');
+ $('scoreCode').placeholder=L('粘贴好友的 SH1 成绩码','Paste your friend’s SH1 code');
+ $('langZh').setAttribute('aria-pressed',String(!english));
+ $('langEn').setAttribute('aria-pressed',String(english));
+ for(const [i,b] of [...$('choices').children].entries())b.querySelector('b').textContent=names[i]||L('随机','Random');
+ soundIcon();
+}
+function changeLanguage(useEnglish){
+ if(english===useEnglish||mode!=='menu'||paused||leaders.open)return;
+ english=useEnglish;save('language',english?'en':'zh');
+ setWords();renderLanguage();showRace();tone(740,.09,.035);
+}
+$('langZh').onclick=()=>changeLanguage(false);
+$('langEn').onclick=()=>changeLanguage(true);
+renderLanguage();
+
 
 function openRun(){
  const seed=challenge?challenge.seed:(Math.random()*4294967296)>>>0;
@@ -573,8 +654,8 @@ function openRun(){
 function closeRun(){
  lastRun=points>0?{...round,points,perfects,jumps}:null;
  $('afterRank').hidden=false;
- $('afterRank').textContent=!lastRun?'查看排行榜':'上传成绩 · 查看排行榜';
- $('inviteFriend').hidden=!lastRun;$('inviteFriend').textContent='发起同路线挑战';$('afterRank').onclick=openBoard
+ $('afterRank').textContent=!lastRun?L("查看排行榜","View leaderboard"):L("上传成绩 · 查看排行榜","Post score & view ranks");
+ $('inviteFriend').hidden=!lastRun;$('inviteFriend').textContent=L("发起同路线挑战","Challenge a friend");$('afterRank').onclick=openBoard
 }
 function localBoard(){
  let items=[];try{items=JSON.parse(read('friends')||'[]')}catch{}
@@ -594,7 +675,7 @@ function addRecord(record,me){
   if(index!==-1)items.splice(index,1);
   items.push({...v,nick,id});items.sort((a,b)=>b.points-a.points);
   let json=JSON.stringify(items);save('friends',json);
-  if(read('friends')!==json)throw Error('浏览器未保存榜单，请允许本地存储，或复制成绩码。')
+  if(read('friends')!==json)throw Error(L("浏览器未保存榜单，请允许本地存储，或复制成绩码。","Couldn’t save your score. Enable browser storage or copy the score code."))
  }
  if(me)save('myRank',id);
  return {...localView(),outcome}
@@ -605,23 +686,23 @@ function el(tag,txt,cls){
 }
 function showScores(data){
  let box=$('rankList');box.replaceChildren();
- $('rankMe').textContent=data.rank?'我的名次  #'+data.rank+'　'+data.best+' 分':'共 '+data.count+' 位玩家';
- if(!data.list.length)box.appendChild(el('div','还没有成绩，来拿第一个冠军吧！','rankEmpty'));
+ $('rankMe').textContent=data.rank?L('我的名次  #','My rank #')+data.rank+' · '+pointsText(data.best):L('共 '+data.count+' 位玩家',data.count+(data.count===1?' player':' players'));
+ if(!data.list.length)box.appendChild(el('div',L("还没有成绩，来拿第一个冠军吧！","No scores yet. Be the first to take the crown!"),'rankEmpty'));
  data.list.forEach((e,i)=>{
   if(!Number.isInteger(e.hero)||!players[e.hero])return;
   const row=el('div',undefined,'rankRow'+(e.mine?' mine':''));
   const icon=el('img');icon.src=players[e.hero].src;icon.alt='';
-  const tag=el('span',e.nick+(e.mine?' · 我':''));tag.appendChild(el('small',names[e.hero]+' · '+e.jumps+' 跳'));
+  const tag=el('span',e.nick+(e.mine?L(" · 我"," · You"):''));tag.appendChild(el('small',names[e.hero]+' · '+jumpsText(e.jumps)));
   row.append(el('b',i+1,'no'),icon,tag,el('strong',e.points));box.appendChild(row)
  });
  box.scrollTop=0;
- if(data.outcome)message(({kept:'已保留更高或同分的原纪录。',duplicate:'这局已上传，无需重复提交。',updated:sharedBoard?'上传成功，排行榜已更新！':'已加入本机好友榜。'})[data.outcome])
+ if(data.outcome)message(({kept:L("已保留更高或同分的原纪录。","Your previous best still stands."),duplicate:L("这局已上传，无需重复提交。","You’ve already posted this run."),updated:sharedBoard?L("上传成功，排行榜已更新！","Score posted! Leaderboard updated."):L("已加入本机好友榜。","Saved to your local leaderboard.")})[data.outcome])
 }
 async function refreshScores(){
  if(isUploading)return;let seq=++requestNo;message();
- $('rankMe').textContent='正在读取榜单…';
+ $('rankMe').textContent=L("正在读取榜单…","Loading scores…");
  try{let data=sharedBoard?await api('ranks'):localView();if(seq===requestNo)showScores(data)}
- catch(e){if(seq!==requestNo)return;message(e.message,true);$('rankMe').textContent='读取失败，请刷新'}
+ catch(e){if(seq!==requestNo)return;message(e.message,true);$('rankMe').textContent=L("读取失败，请刷新","Couldn’t load scores. Tap Refresh.")}
 }
 function openBoard(){
  if(leaders.open||!['over','menu'].includes(mode))return;
@@ -629,18 +710,18 @@ function openBoard(){
 }
 function drawRankTab(){
  $('rankList').replaceChildren();
- $('rankTitle').textContent=sharedBoard?'全球排行榜':'本机好友榜';
+ $('rankTitle').textContent=sharedBoard?L("全球排行榜","Global leaderboard"):L("本机好友榜","Local leaderboard");
  $('scoreForm').hidden=!lastRun;
  $('codeArea').hidden=sharedBoard;$('codebox').hidden=true;
  $('shareRecord').disabled=!lastRun;
  $('nickname').value=read('alias')||'';
  if(lastRun){
-  $('lastStats').textContent='最近一局　'+names[lastRun.hero]+' · '+lastRun.points+' 分 · '+lastRun.jumps+' 跳';
-  $('submitRank').textContent=sharedBoard?'上传成绩':'加入榜单';
-  $('privacy').textContent=sharedBoard?'主动上传后，昵称、角色、分数和跳数公开显示。请勿用真名。蓄力记录仅用于验分。':'成绩仅保存在这个浏览器。复制成绩码后，可以发给朋友导入。'
+  $('lastStats').textContent=L('最近一局　','Last run · ')+names[lastRun.hero]+' · '+pointsText(lastRun.points)+' · '+jumpsText(lastRun.jumps);
+  $('submitRank').textContent=sharedBoard?L("上传成绩","Post score"):L("加入榜单","Save score");
+  $('privacy').textContent=sharedBoard?L("主动上传后，昵称、角色、分数和跳数公开显示。请勿用真名。蓄力记录仅用于验分。","Posting makes your nickname, character, score and jumps public. Use a nickname, not your real name. Charge times are used to verify your score."):L("成绩仅保存在这个浏览器。复制成绩码后，可以发给朋友导入。","Scores stay in this browser. Send your score code to a friend to add it to their board.")
  }
- $('rankRules').textContent=sharedBoard?'显示前 100 名。每个浏览器保留一条最高分，同分先到者优先。离开页面前请上传。切到本机好友榜可交换成绩码。':'按昵称保留最高分，同分先到者优先。榜单显示前 100 名，不会自动联网同步。';
- const swap=el('button',sharedBoard?'切换到本机好友榜  ›':'返回全球排行榜  ›');
+ $('rankRules').textContent=sharedBoard?L("显示前 100 名。每个浏览器保留一条最高分，同分先到者优先。离开页面前请上传。切到本机好友榜可交换成绩码。","Top 100. One best score per browser. Earlier scores win ties. Post before leaving the page. Share codes on the local board."):L("按昵称保留最高分，同分先到者优先。榜单显示前 100 名，不会自动联网同步。","Top 100 on this browser. Best score per nickname. Earlier scores win ties. This board stays offline.");
+ const swap=el('button',sharedBoard?L("切换到本机好友榜  ›","View local scores  ›"):L("返回全球排行榜  ›","Back to global scores  ›"));
  swap.type='button';swap.style.cssText='color:#1652aa;font-weight:bold;padding:0;text-decoration:underline;text-underline-offset:3px';
  swap.onclick=()=>{if(!isUploading){sharedBoard=!sharedBoard;drawRankTab()}};
  $('rankWhere').replaceChildren(swap);
@@ -656,10 +737,10 @@ $('scoreForm').onsubmit=async ev=>{
   const nick=rules.nickname($('nickname').value);
   save('alias',nick);let data;
   if(sharedBoard){
-   message('正在核对成绩…');
+   message(L("正在核对成绩…","Checking your score…"));
    await current.waiting;
    const ticket=current.ticket||await current.waiting;
-   if(!ticket)throw Error('开局时未能连接服务器，请联网后重新开局。');
+   if(!ticket)throw Error(L("开局时未能连接服务器，请联网后重新开局。","You were offline at the start. Reconnect and start a new run to post a score."));
    const {seed,hero,points,moves}=current;
    data=await api('ranks',{seed,hero,points,moves,nick,ticket})
   }else data=addRecord({...current,nick},true);
@@ -676,7 +757,7 @@ function parseCode(str){
   if(!str.startsWith('SH1.')||str.length>32000)throw Error();
   const [nick,seed,hero,moves]=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(str.slice(4)),c=>c.charCodeAt(0))));
   return {nick,seed,hero,moves}
- }catch{throw Error('成绩码有误，请复制包含 SH1. 的完整内容。')}
+ }catch{throw Error(L("成绩码有误，请复制包含 SH1. 的完整内容。","Copy the entire code, including SH1. at the start."))}
 }
 $('shareRecord').onclick=async()=>{
  if(!lastRun)return;
@@ -684,8 +765,8 @@ $('shareRecord').onclick=async()=>{
   let nick=rules.nickname($('nickname').value);save('alias',nick);
   let code=makeCode(lastRun,nick);$('codebox').hidden=false;$('importCode').hidden=true;
   $('scoreCode').value=code;$('scoreCode').readOnly=true;
-  try{await navigator.clipboard.writeText(code);message('已复制，发给朋友就能导入。')}
-  catch{$('scoreCode').focus();$('scoreCode').select();message('请复制下方已选中的成绩码。')}
+  try{await navigator.clipboard.writeText(code);message(L("已复制，发给朋友就能导入。","Copied! Send the code to a friend."))}
+  catch{$('scoreCode').focus();$('scoreCode').select();message(L("请复制下方已选中的成绩码。","Copy the selected score code below."))}
  }catch(e){message(e.message,true);$('nickname').focus()}
 };
 $('enterCode').onclick=()=>{message();$('codebox').hidden=false;$('scoreCode').value='';$('scoreCode').readOnly=false;$('importCode').hidden=false;$('scoreCode').focus()};
@@ -701,17 +782,18 @@ function frame(){
 function hud(){
  updateStage();
  $('score').textContent=points;$('best').textContent=best;
- $('combo').textContent=[streak?'连中 × '+streak:'',shield?'✦ 护盾':'',streak>=5?'彩虹尾迹':''].filter(Boolean).join('　');
- $('hint').textContent=jumps<3?'按住蓄力，松开起跳':'按住屏幕或空格蓄力';
- $('training').textContent=jumps<3?'新手引导 · '+(jumps+1)+'/3　松手让光点落在台上':'';
- if(jumps>=3&&challenge)$('training').textContent=jumps>challenge.goal?'已超过好友！':'好友挑战 · 还差 '+(challenge.goal+1-jumps)+' 跳';
- if(jumps>0&&jumps%100===0)$('training').textContent='✦  第 '+jumps+' 跳 · 烟花庆典  ✦';
+ $('combo').textContent=[streak?L("连中 × ","Streak × ")+streak:'',shield?L("✦ 护盾","✦ Shield"):'',streak>=5?L("彩虹尾迹","Rainbow trail"):''].filter(Boolean).join('　');
+ $('hint').textContent=jumps<3?L("按住蓄力，松开起跳","Hold to charge, release to jump"):L("按住屏幕或空格蓄力","Hold the screen or Space to charge");
+ $('training').textContent=jumps<3?L("新手引导 · ","Guide · ")+(jumps+1)+L("/3　松手让光点落在台上","/3　Aim the dot, then release"):'';
+ if(jumps>=3&&challenge)$('training').textContent=jumps>challenge.goal?L("已超过好友！","You beat your friend!"):L('好友挑战 · 还差 '+(challenge.goal+1-jumps)+' 跳',jumpsText(challenge.goal+1-jumps)+' to win');
+ if(jumps>0&&jumps%100===0)$('training').textContent=L('✦  第 '+jumps+' 跳 · 烟花庆典  ✦','✦  '+jumpsText(jumps)+' · Fireworks!  ✦');
  $('target').hidden=jumps>=3;
  let b=tiles.at(-1),dist=delta(feet,b);
  $('target').style.left=(dist-b.r*.38)/MAX*100+'%';$('target').style.width=b.r*.76/MAX*100+'%';meter(0)
 }
 function meter(x){$('fill').style.width=x*100+'%';$('fill').style.background=x>.94?'#ff8175':''}
 function showMenu(v){
+ $('locale').hidden=!v;
  $('raceURL').hidden=$('inviteFriend').hidden=true;$('leaderBtn').hidden=!v;$('afterRank').hidden=true;
  $('menu').hidden=!v;$('hud').hidden=v;$('help').hidden=!v;$('pause').hidden=v;$('overlay').hidden=true;paused=false;held=null
 }
@@ -726,10 +808,10 @@ function dialog(title,content,label,callback,menu=false){
 }
 function pause(){
  if(paused||mode==='menu'||mode==='over')return;
- cancel();dialog('休息一下','本局 '+points+' 分　·　已跳 '+jumps+' 次','继续游戏',()=>{dt0=now()})
+ cancel();dialog(L("休息一下","Paused"),L('本局 '+points+' 分　·　已跳 '+jumps+' 次',pointsText(points)+' · '+jumpsText(jumps)),L("继续游戏","Resume"),()=>{dt0=now()})
 }
 $('pause').onclick=pause;$('home').onclick=home;$('start').onclick=start;
-$('help').onclick=()=>dialog('怎么玩？','<p><strong>按住屏幕或空格</strong>蓄力，松开起跳。按得越久，跳得越远。前 3 跳有落点提示。</p><p>落台得 1 分。<strong>连续踩中圆心</strong>依次得 2、4、6、8、10 分，之后每次 10 分。每连中 3 次可获得一层防坠护盾，最多存一层。</p><p>六种金环 AI 台<strong>额外加 5 分</strong>，跳到同名台本跳总分翻倍。每 10 跳换景，连中 5 次解锁彩虹尾迹。踩空会消耗护盾，没护盾时本局结束。</p><p>每段 10 跳，完成左上角的目标能摘一颗星，星星单独计数。每百跳都有烟花。结算时点<strong>发起同路线挑战</strong>，朋友能用同一角色跳这条路。换角色即可退出挑战。</p><small>同人游戏 · 角色立绘 © <a href="https://github.com/lokicorvus/crosspet" target="_blank" rel="noopener">CrossPet</a> · 设定来自上善无形、ZipZipPipe 与社区。原图未修改。<br><a href="LICENSE.md" target="_blank">CC BY-NC-SA 4.0 署名与授权</a>　<a href="icons-license.txt" target="_blank">图标 © LobeHub</a></small>','知道了',()=>{},true);
+$('help').onclick=()=>dialog(L("怎么玩？","How to play"),L("<p><strong>按住屏幕或空格</strong>蓄力，松开起跳。按得越久，跳得越远。前 3 跳有落点提示。</p><p>落台得 1 分。<strong>连续踩中圆心</strong>依次得 2、4、6、8、10 分，之后每次 10 分。每连中 3 次可获得一层防坠护盾，最多存一层。</p><p>六种金环 AI 台<strong>额外加 5 分</strong>，跳到同名台本跳总分翻倍。每 10 跳换景，连中 5 次解锁彩虹尾迹。踩空会消耗护盾，没护盾时本局结束。</p><p>每段 10 跳，完成左上角的目标能摘一颗星，星星单独计数。每百跳都有烟花。结算时点<strong>发起同路线挑战</strong>，朋友能用同一角色跳这条路。换角色即可退出挑战。</p><small>同人游戏 · 角色立绘 © <a href=\"https://github.com/lokicorvus/crosspet\" target=\"_blank\" rel=\"noopener\">CrossPet</a> · 设定来自上善无形、ZipZipPipe 与社区。原图未修改。<br><a href=\"LICENSE.md\" target=\"_blank\">CC BY-NC-SA 4.0 署名与授权</a>　<a href=\"icons-license.txt\" target=\"_blank\">图标 © LobeHub</a></small>","<p><strong>Hold the screen or Space</strong> to charge. Release to jump. Hold longer to go farther. The dot shows where you’ll land for your first three jumps.</p><p>Land for 1 point. Hit the center in a row to score <strong>2, 4, 6, 8, then 10</strong> points per jump. Every third center in a streak earns a shield. You can hold one. A shield saves you from a fall. Land five centers in a row for a rainbow trail.</p><p>Gold-ringed AI platforms add <strong>5 points</strong>. Match your buddy’s platform to double the whole jump score.</p><p>The sky changes every ten jumps. Complete the goal at the top left to earn a star. Stars count separately. Every 100 jumps, look up for fireworks!</p><p>After a run, tap <strong>Challenge a friend</strong> to share your route and buddy. Change buddies to exit a challenge.</p><small>Fan game · Character art © <a href=\"https://github.com/lokicorvus/crosspet\" target=\"_blank\" rel=\"noopener\">CrossPet</a> · Original designs by Shangshan Wuxing, ZipZipPipe and the community. Artwork unchanged.<br><a href=\"LICENSE.md\" target=\"_blank\">CC BY-NC-SA 4.0 credits</a> · <a href=\"icons-license.txt\" target=\"_blank\">Icons © LobeHub</a></small>"),L("知道了","Got it"),()=>{},true);
 function strength(t){return clamp(t/1130,0,1)}
 function press(key){
  if(mode!=='ready'||paused||held!==null)return;
@@ -773,20 +855,20 @@ function land(){
   let match=b.k===own[selected],ai=isAI(b.k);
   let score=((hit?Math.min(10,2*streak):1)+(ai?5:0))*(match?2:1);
   stamp(hit,ai);if(ai)greet(b.k,hit,match);
-  else if(earned)say(names[selected],['已备份一次落点。','极其安全。','这次我兜底。','特批一次免封。','来，随便浪。','放心蹦，我接着你！'][selected],own[selected]);
+  else if(earned)say(names[selected],[L("已备份一次落点。","Landing backed up."),L("极其安全。","Extremely safe."),L("这次我兜底。","I’ve got your back."),L("特批一次免封。","One free pass. Just this once."),L("来，随便浪。","Go wild. You’re covered."),L("放心蹦，我接着你！","Jump away! I’ll catch you!")][selected],own[selected]);
   points+=score;if(points>best){best=points;save('best',best)}
-  burst(b,(match?'本命 ×2  ':hit?'正中！':ai?'AI 奖励 ':'')+'+'+score);
+  burst(b,(match?L("本命 ×2  ","Match ×2  "):hit?L("正中！","Perfect! "):ai?L("AI 奖励 ","AI bonus "):'')+'+'+score);
   let f=[523,659,784,880,1046,1175][Math.min(5,streak)];tone(f,.21);if(hit||ai)tone(f*1.5,.25,.045,.08);
   tiles.push(makeNext(b,jumps+1));if(tiles.length>5)tiles.shift();fromCam=cam;mode='pan';hud();
  }else if(delta(dest,a)<=a.r){
-  mode='ready';react('oops',720);feet=dest;burst(a,'再按久一点',false);hud();tone(300)
+  mode='ready';react('oops',720);feet=dest;burst(a,L("再按久一点","Hold longer"),false);hud();tone(300)
  }else{
   mode=shield?'rescue':'fall';if((objective(region).id===1||objective(region).id===4)&&met<objective(region).goal)met=0;chain=0;streak=0;shield=false;hud();tone(350,.43,.065,0,80)
  }
 }
 function finish(){
- mode='over';let msg=power*MAX<delta(feet,tiles.at(-1))?'差一点，再按久些！':'跳远啦，早点松手！';
- dialog(points>oldBest?'新纪录！':'本局结束','<div style="display:flex;align-items:center;justify-content:center;gap:14px"><img style="height:min(12dvh,96px);width:auto" alt="" src="'+poses[selected].oops.src+'"><em>'+points+'</em></div>'+world(region).name+' · 成功 '+jumps+' 跳　·　正中 '+perfects+' 次<br>本局摘星 × '+stamps+(challenge?(jumps>challenge.goal?' · 挑战成功！':' · 好友 '+challenge.goal+' 跳'):'')+'<br>'+msg+'<br><small>'+names[selected]+'「'+missLines[selected]+'」</small>','再来一局',start);closeRun()
+ mode='over';let msg=power*MAX<delta(feet,tiles.at(-1))?L("差一点，再按久些！","Just short! Hold a little longer."):L("跳远啦，早点松手！","Too far! Release a little sooner.");
+ dialog(points>oldBest?L("新纪录！","New best!"):L("本局结束","Game over"),'<div style="display:flex;align-items:center;justify-content:center;gap:14px"><img style="height:min(12dvh,96px);width:auto" alt="" src="'+poses[selected].oops.src+'"><em>'+points+'</em></div>'+world(region).name+L(' · 成功 '+jumps+' 跳　·　正中 '+perfects+' 次<br>本局摘星 × ',' · '+jumpsText(jumps)+'<br>'+perfects+(perfects===1?' center':' centers')+' · Stars × ')+stamps+(challenge?(jumps>challenge.goal?L(' · 挑战成功！',' · You won!'):L(' · 好友 '+challenge.goal+' 跳',' · Friend · '+jumpsText(challenge.goal))):'')+'<br>'+msg+'<br><small>'+names[selected]+L('「',' “')+missLines[selected]+L('」','”')+'</small>',L("再来一局","Play again"),start);closeRun()
 }
 function step(ms,t){
  celebrate=Math.max(0,celebrate-ms);remaining=Math.max(0,remaining-ms);reactionAge+=ms;clock+=ms;transition=Math.max(0,transition-ms);
@@ -801,7 +883,7 @@ function step(ms,t){
   let f=ease(clamp(clock/430,0,1));cam=lerpPt(fromCam,frame(),f);
   if(f===1){mode='ready';clock=0}
  }else if(mode==='fall'&&clock>590)finish();
- else if(mode==='rescue'&&clock>=610){mode='ready';feet={...tiles.at(-2)};clock=0;react('saved',960);hud();burst(feet,'护盾救援');say(names[selected],rescueLines[selected],own[selected]);tone(820)}
+ else if(mode==='rescue'&&clock>=610){mode='ready';feet={...tiles.at(-2)};clock=0;react('saved',960);hud();burst(feet,L("护盾救援","Shield save!"));say(names[selected],rescueLines[selected],own[selected]);tone(820)}
  events.forEach(e=>e.t+=ms);events=events.filter(e=>e.t<940)
 }
 function render(t){
@@ -837,7 +919,7 @@ function render(t){
   if(q===a&&q.k===10&&mode==='pan'){let w=Math.sin(clock*.025)*Math.exp(-clock/140);c.translate(x,y);c.scale(1+w*.15,1-w*.27);c.translate(-x,-y)}
   disk(x,y,q.r*grow,q.k,t,q===b,i<tiles.length-2?.47:1);c.restore();
   if(q===b&&isAI(b.k)){
-    let badge=b.k===own[selected]?'本命 ×2':'✦ +5';
+    let badge=b.k===own[selected]?L("本命 ×2","Match ×2"):'✦ +5';
     c.save();c.translate(x,y-q.r*.65-15+3*Math.sin(t*.004));c.font='900 17px Arial';c.textAlign='center';c.textBaseline='middle';
     c.lineWidth=4;c.strokeStyle='#a45c0a';c.strokeText(badge,0,0);c.fillStyle='#fff59d';c.fillText(badge,0,0);c.restore()
   }
