@@ -507,19 +507,26 @@ function skyRules(){
  return {route,verify,nickname}
 }
 
-const sharedBoard=false;
+let sharedBoard=true;
 const rules=skyRules();
 let makeNext,round=null,lastRun=null,isUploading=false,requestNo=0,returnFocus=null;
 const leaders=$('leaders');
 function message(str='',bad=false){$('rankMessage').textContent=str;$('rankMessage').dataset.error=bad?'1':'0'}
+const cloudEndpoint='https://xlvcxbiiffeaauqzhqmn.supabase.co/functions/v1/skyhop';
+let cloudPlayer=read('cloudPlayer');
+if(!/^[a-f0-9]{64}$/.test(cloudPlayer||'')){
+ cloudPlayer=Array.from(crypto.getRandomValues(new Uint8Array(32)),x=>x.toString(16).padStart(2,'0')).join('');
+ save('cloudPlayer',cloudPlayer)
+}
 async function api(path,body){
- const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),7000);
+ const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),12000);
  try{
-  const response=await fetch('/api/'+path,{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json','X-Sky-Hop':'1'}:{},body:body?JSON.stringify(body):undefined,signal:ctl.signal,cache:'no-store'});
-  let value=await response.json();
-  if(!response.ok)return Promise.reject(new Error(value.error||'请求未成功'));
-  return value
- }catch{throw Error('没连上共享榜，请检查网络后重试。')}finally{clearTimeout(timer)}
+  const action=path==='start'?'start':body?'submit':'list';
+  const r=await fetch(cloudEndpoint,{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',headers:{'Content-Type':'application/json','X-Sky-Hop':'1'},body:JSON.stringify({...body,action,player:cloudPlayer}),signal:ctl.signal});
+  const v=await r.json();
+  if(!r.ok)return Promise.reject(new Error(v.error||'暂时无法使用云端榜'));
+  return v
+ }catch{throw Error('没连上云端榜，请检查网络后重试。')}finally{clearTimeout(timer)}
 }
 const playURL='https://yiq74773-eng.github.io/qin/skyhop/';
 function invitation(hash){
@@ -558,7 +565,7 @@ function openRun(){
  const seed=challenge?challenge.seed:(Math.random()*4294967296)>>>0;
  round={seed,hero:selected,moves:[],ticket:null,waiting:null};
  makeNext=rules.route(seed,selected);
- if(sharedBoard){
+ {
   const client=round;
   client.waiting=api('start',{seed}).then(t=>client.ticket=t).catch(()=>null)
  }
@@ -566,7 +573,7 @@ function openRun(){
 function closeRun(){
  lastRun=points>0?{...round,points,perfects,jumps}:null;
  $('afterRank').hidden=false;
- $('afterRank').textContent=!lastRun?'查看排行榜':sharedBoard?'上传成绩 · 查看排行榜':'记录成绩 · 查看排行榜';
+ $('afterRank').textContent=!lastRun?'查看排行榜':'上传成绩 · 查看排行榜';
  $('inviteFriend').hidden=!lastRun;$('inviteFriend').textContent='发起同路线挑战';$('afterRank').onclick=openBoard
 }
 function localBoard(){
@@ -618,8 +625,11 @@ async function refreshScores(){
 }
 function openBoard(){
  if(leaders.open||!['over','menu'].includes(mode))return;
- returnFocus=document.activeElement;
- $('rankWhere').textContent=sharedBoard?'共享榜 · 同一服务器的玩家':'本机好友榜 · 用成绩码交换纪录';
+ returnFocus=document.activeElement;sharedBoard=true;leaders.showModal();drawRankTab()
+}
+function drawRankTab(){
+ $('rankList').replaceChildren();
+ $('rankTitle').textContent=sharedBoard?'全球排行榜':'本机好友榜';
  $('scoreForm').hidden=!lastRun;
  $('codeArea').hidden=sharedBoard;$('codebox').hidden=true;
  $('shareRecord').disabled=!lastRun;
@@ -627,10 +637,14 @@ function openBoard(){
  if(lastRun){
   $('lastStats').textContent='最近一局　'+names[lastRun.hero]+' · '+lastRun.points+' 分 · '+lastRun.jumps+' 跳';
   $('submitRank').textContent=sharedBoard?'上传成绩':'加入榜单';
-  $('privacy').textContent=sharedBoard?'确认后，其他玩家可见昵称、角色、分数和跳数。服务器会核对本局蓄力记录。':'成绩仅保存在这个浏览器。复制成绩码后，可以发给朋友导入。'
+  $('privacy').textContent=sharedBoard?'主动上传后，昵称、角色、分数和跳数公开显示。请勿用真名。蓄力记录仅用于验分。':'成绩仅保存在这个浏览器。复制成绩码后，可以发给朋友导入。'
  }
- $('rankRules').textContent=sharedBoard?'显示前 100 名。每个浏览器保留一条最高分，同分先到者优先。结算后请在本次打开游戏期间提交。':'按昵称保留最高分，同分先到者优先。榜单显示前 100 名，不会自动联网同步。';
- leaders.showModal();leaders.scrollTop=0;refreshScores()
+ $('rankRules').textContent=sharedBoard?'显示前 100 名。每个浏览器保留一条最高分，同分先到者优先。离开页面前请上传。切到本机好友榜可交换成绩码。':'按昵称保留最高分，同分先到者优先。榜单显示前 100 名，不会自动联网同步。';
+ const swap=el('button',sharedBoard?'切换到本机好友榜  ›':'返回全球排行榜  ›');
+ swap.type='button';swap.style.cssText='color:#1652aa;font-weight:bold;padding:0;text-decoration:underline;text-underline-offset:3px';
+ swap.onclick=()=>{if(!isUploading){sharedBoard=!sharedBoard;drawRankTab()}};
+ $('rankWhere').replaceChildren(swap);
+ leaders.scrollTop=0;refreshScores()
 }
 function closeBoard(){leaders.close();if(returnFocus?.focus)returnFocus.focus({preventScroll:true})}
 $('leaderBtn').onclick=openBoard;$('rankClose').onclick=closeBoard;$('reloadRank').onclick=refreshScores;
