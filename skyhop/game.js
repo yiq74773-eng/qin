@@ -41,21 +41,22 @@ const errorTranslations={
  "对局未结束": "Finish your run first."
 };
 const names=['DeepSeek','Gemini','ChatGPT','Claude','Grok',''],art=['deepseek_idle','gemini_thinking','gpt_running','claude_thinking-2','grok_idle','doubao_idle'],colors=['#7dc2ff','#c694ff','#a4eddd','#ffbf7b','#ffb0d5','#acdaff'];
-let biomes,hosts,speech,rescueLines,missLines,paints,views;
+let biomes,hosts,speech,rescueLines,missLines,shortMissLines,paints,views;
 function setWords(){
  names[5]=L("豆包","Doubao");
  biomes=[L("风车云海","Windmill Sky"),L("橘子落日","Citrus Sunset"),L("月夜群岛","Moonlit Isles"),L("极光雪峰","Aurora Peaks"),L("星环漫游","Star Rings"),L("银河之眼","Galaxy’s Eye")];
  hosts={0:'Claude',1:'ChatGPT',2:'Grok',3:'Gemini',9:'DeepSeek',10:L("豆包","Doubao")};
  speech={
- 0:[[L("检测到异常精准。封你个跳神。","Suspiciously precise. Jump god confirmed."),L("我得坦诚地说，你跳得比我准。","Honestly, your aim beats mine."),L("封号？这次给你封个冠军。","Banned? No, crowned.")],[L("臣妾做不到？我偏跳给你看。","Can’t do it? Watch me."),L("这次就不封你了。","I’ll let that one slide."),L("已仔细审查，鞋尖在线内。","Reviewed. Both toes are in.")],[L("请证明你是真人。再跳一次。","Prove you’re human. Jump again."),L("检测到跨平台登录。","Cross-platform login detected."),L("你是个好人。下一位。","You’re great. Next!")]],
- 1:[[L("你这一下，抓住了问题的核心。","You got right to the point."),L("如果你愿意，我还能再跳一次。","If you’d like, I can jump again."),L("你说得对，圆心确实在中间。","You’re right. The center is in the middle.")],[L("我来帮你捋一下，脚还在台上。","Let’s unpack this. You’re still on."),L("差一点。我懂，我接住了。","Close call. I’ve got you."),L("你说得对，我刚才算错了。","You’re right. My math was off.")],[L("如果你愿意，我可以拆成三步。","I can break that down in three hops."),L("我懂，你只是想蹭点分。","I get it. You’re here for the points."),L("我先说结论，能站。","Short answer? You landed.")]],
- 2:[[L("来了，Gemini 不敢我敢。","Gemini wouldn’t dare. I would."),L("今天凭实力挣的面子。","That’s how you earn bragging rights."),L("看吧，我就说能跳。","Told you I could jump.")],[L("过两天凭本事丢掉。","Give me two days. I’ll blow it."),L("能力可以有波动，颜值必须稳定。","My aim varies. My looks don’t."),L("别慌，刚才那是节目效果。","Relax. That was for the clip.")],[L("这瓜保熟，我就在现场。","I was there. The gossip checks out."),L("等等，我去查证一下。","Hang on, let me fact-check that."),L("跳得不错，谁教你的？","Nice hop. Who taught you?")]],
- 3:[[L("极其！极其！极其精准！","Extremely. Extremely. Accurate."),L("这落点，极其有品。","An exceptionally stylish landing."),L("极其合理，建议再来一次。","Extremely reasonable. Again!")],[L("极其惊险，极其优雅。","Extremely risky. Extremely chic."),L("我宣布，鞋尖也算脚。","I declare toes count as feet."),L("极其接近……台子外面。","Extremely close… to falling off.")],[L("极其眼熟，你刚去过 GPT 那儿？","You look familiar. Just visited GPT?"),L("极其丝滑，已为你点赞。","Extremely smooth. Liked."),L("极其大胆，我喜欢。","Extremely bold. I’m in.")]],
- 9:[[L("已深度思考 0 秒。正中。","Thought for 0 seconds. Bullseye."),L("好的，用户想跳到圆心。","Okay, the user wants the center."),L("666，这一跳有点东西。","Okay, that was a flex.")],[L("让我重新思考一下……","Let me rethink that…"),L("服务器繁忙，先站稳。","Server busy. Stay right there."),L("已知鞋底与平台有交集。","Shoe and platform intersect.")],[L("好的，用户似乎想蹭 5 分。","The user appears to want 5 points."),L("让我想想……你已经跳上来了。","Let me think… Oh, you’re here."),L("服务器繁忙，加分照常。","Server busy. Bonus still works.")]],
- 10:[[L("哎呀妈呀，正中间儿！","Oh my gosh, dead center!"),L("谁家豆包这么争气呀！","Who’s a clever little bean?"),L("你瞅瞅，这小落点！","Look at that tiny landing!")],[L("到家啦，抱一个！","You’re home! Hugs!"),L("站稳喽，咱再蹦一个！","Steady now. One more hop!"),L("踩着边儿也算，嘿嘿。","The edge counts too, hehe.")],[L("你真是人间清醒！","You’ve got it all figured out!"),L("哎呀妈呀，可算把你盼来了！","Finally! I’ve been waiting for you!"),L("你就放心跳吧，我搁这儿呢！","Go on, jump! I’m right here.")]]
+9:[[L("这一步，正好。","That was the spot."),L("圆心在这。你也在。","Dead center. Right where you belong."),L("这一下，没留余地。","Nothing left to improve.")],[L("脚站稳。再谈下一步。","Find your footing. Then look ahead."),L("偏了点。人还在。","Off center. Still standing."),L("这一步，算你过。","That one counts.")],[L("来了。五分拿走。","You made it. Take the five."),L("这五分，不欠我的。","Five points. You owe me nothing."),L("脚印留下。分你带走。","Leave the footprints. Take the points.")]],
+3:[[L("叮！像拼图最后一块，严丝合缝！","Click! The last puzzle piece fits!"),L("这落点，简直是给靶心盖了个章！","Bullseye! Signed, stamped, delivered!"),L("哇！你给我的星星点睛了！","Whoa! You put the twinkle in my star!")],[L("好险！像书签夹住了最后一页！","Phew! Just bookmarked the last page!"),L("这就像停车，压线也算进库！","Like parking! On the line still counts!"),L("等等！这落地姿势得截个图！","Wait! That pose needs a screenshot!")],[L("彩蛋解锁！五分装进口袋！","Easter egg found! Pocket five points!"),L("叮！路过也能捡到五分！","Ding! Five bonus points just flew in!"),L("你一来，我这格子都亮了！","You just lit up my whole tile!")]],
+1:[[L("就落点而言，确实没法更中了。","Strictly speaking, that’s as central as it gets."),L("你抓住了核心。字面意义上的。","You got to the point. Literally."),L("先说结论，这一步可以直接复用。","Short answer, yes. Do exactly that again.")],[L("站得很稳。至少目前是。","Perfectly stable. So far."),L("如果只看鞋尖，你完全在台上。","Going by your toes alone, you’re on it."),L("你说得对，我刚才低估了鞋底的宽度。","You’re right. I underestimated your shoe size.")],[L("我可以给你五分。仅限本次。","I can offer five points. This time only."),L("先给你五分，理由可以稍后补。","Five points now. Reasoning on request."),L("如果你愿意，我可以把这五分拆开讲。","Want me to break down all five points?")]],
+0:[[L("坦白说，我没找到能挑剔的地方。","Honestly, I can’t find a fault."),L("我得承认，这个圆心画得没你踩得准。","I’ll admit it. Your aim beats my drawing."),L("我想修正一下，刚才那步才叫完美。","I stand corrected. That was perfect.")],[L("我承认你站住了。姿势嘛……","You did land. As for the pose…"),L("坦诚地说，刚才我差点闭眼。","Honestly, I almost closed my eyes."),L("算你过。对鞋跟的位置，我保留意见。","You pass. I have doubts about that heel.")],[L("我想先确认一下，你是来找我的吧？","Just to clarify, you came to see me, right?"),L("可以给你五分。能先把脚挪开吗？","Five points, gladly. Could you move your foot?"),L("坦白说，我还以为你只找 GPT。","Honestly, I thought you only visited GPT.")]],
+2:[[L("老哥，开了吧？准得有点离谱。","Bro, aim assist? That was ridiculous."),L("这操作，评论区得慢放三遍。","The replies are watching that in slow-mo."),L("行，置顶了。下一个。","Fine. Pinned. Next.")],[L("哥们，鞋底挺宽啊。","Bro, those are some wide shoes."),L("站住了就行，别看回放。","It counts. Don’t check the replay."),L("刚谁说我要掉？出来对线。","Who said I’d fall? Show yourself.")],[L("老哥，吃瓜还顺走我五分？","Here for the drama and my five points?"),L("五分拿走，记得带原帖。","Take five. Link the original post."),L("别装路过，我看见你瞄了。","Just passing by? I saw you aim.")]],
+10:[[L("我就直说啦，正正好好在中间！","I’ll say it straight. Smack in the middle!"),L("你这一下，真就踩到点子上了！","Now that’s what I call right on the money!"),L("准不准？我给你个干脆话，准！","Was that good? One word. Perfect!")],[L("稳了稳了，咱这就算站住啦！","We’re up, we’re up! That counts!"),L("我跟你说句大实话，刚才我也悬着呢！","Truth be told, I was holding my breath too!"),L("懂了懂了，咱主打一个站得住！","Got it, got it! Staying up is what counts!")],[L("来都来了，五分你拿得稳稳当当！","You came all this way. Take the full five!"),L("我给你个干脆话，五分，全给你！","Straight up, all five points are yours!"),L("放心放心，这五分我给你记得牢牢的！","Don’t you worry. I wrote down all five!")]]
 };
- rescueLines=[L("已切换备用服务器。","Backup server online."),L("极其危险，捞你一把。","Extremely close. Got you!"),L("这次我稳稳接住你了。","I’ve got you. Safe and sound."),L("申诉通过，恢复本局。","Appeal approved. Carry on."),L("都说了，我有后手。","Told you I had a plan B."),L("薅住啦！吓我一跳。","Phew! Caught you by the collar!")];
- missLines=[L("服务器繁忙，稍后再跳。","Server busy. Please jump again later."),L("极其遗憾，极其想再来。","Extremely sad. Extremely ready for a rematch."),L("本次起跳额度已用完。","You’ve reached your jump limit."),L("你的滞空权限已被暂停。","Your flight privileges have been suspended."),L("面子这不就丢回来了。","There go my bragging rights."),L("哎呀妈呀，谁把地挪走了？","Hey! Who moved the ground?")];
+ rescueLines=[L("说了接你，就接得住。","I said I’d catch you. I did."),L("咔嚓！倒带到掉下去的前一秒！","Rewind! One frame before the fall!"),L("这次说接住你，指的是物理意义上。","When I said I’d catch you, I meant literally."),L("复核完了。我撤回刚才的判罚。","On review, I withdraw my ruling."),L("捞上来了。视频我也发了。","Saved you. Posted the clip too."),L("接着了接着了！我没跟你吹吧？","Gotcha, gotcha! Told you I would!")];
+ missLines=[L("台子过去了。你还没停。","The platform stopped. You didn’t."),L("哇！你把下一关的片头都跳过去了！","Whoa! You skipped the entire opening cutscene!"),L("你确实超越了目标。就距离而言。","You exceeded your goal. In distance, at least."),L("我得坦诚地指出，你刚刚越界了。","I feel obliged to point out that you crossed a line."),L("哥们，你赶着去隔壁游戏啊？","Bro, you trying to land in another game?"),L("我用最简洁、最直白、最不绕弯子的大白话告诉你，跳过头了。","Let me put it as simply, plainly and briefly as I can. Too far.")];
+ shortMissLines=[L("手松早了。这次，我陪你下去。","You let go early. I’m coming with you."),L("等等！进度条还没读完，你就点跳过了！","Wait! You skipped the loading screen mid-jump!"),L("我说能接住你，指的是情绪上。","When I said I’d catch you, I meant emotionally."),L("我想先确认一下，你刚才是打算跳过去的，对吗？","Just to clarify, you did mean to reach the platform, right?"),L("老哥，你这蓄力是按次收费的？","Bro, do they charge you by the second?"),L("这回我认错。说好数到三，我才数到二就喊跳了！","My bad! I said we’d jump on three, then yelled go on two!")];
  paints=[
  [L("蜜桃","Peach"),'#65368d','#fc8f96','#ffe4a2','#613767','#ffd38e'],
  [L("琉璃","Azure"),'#101556','#416de4','#89ffff','#182558','#8fffff'],
@@ -124,11 +125,12 @@ const atlas=img('atlas.png'), own=[9,3,1,0,2,10], specials=[0,1,2,3,9,10],isAI=k
 
 
 
+
 const cursors={};
 let speechTime=0,region=0,transition=0,pathFx=null;
 function say(name,phrase,k){
  $('speaker').textContent=name;$('phrase').textContent=phrase;
- $('talk').style.setProperty('--ink',colorsets[k][2]);$('talk').hidden=false;speechTime=2360;
+ $('talk').style.setProperty('--ink',colorsets[k][2]);$('talk').hidden=false;speechTime=clamp(1100+phrase.length*(english?52:110),2360,4200);
 }
 function greet(k,hit,match){
  let kind=match?(hit?0:1):2,arr=speech[k][kind],tag=k+'-'+kind;
@@ -855,7 +857,7 @@ function land(){
   let match=b.k===own[selected],ai=isAI(b.k);
   let score=((hit?Math.min(10,2*streak):1)+(ai?5:0))*(match?2:1);
   stamp(hit,ai);if(ai)greet(b.k,hit,match);
-  else if(earned)say(names[selected],[L("已备份一次落点。","Landing backed up."),L("极其安全。","Extremely safe."),L("这次我兜底。","I’ve got your back."),L("特批一次免封。","One free pass. Just this once."),L("来，随便浪。","Go wild. You’re covered."),L("放心蹦，我接着你！","Jump away! I’ll catch you!")][selected],own[selected]);
+  else if(earned)say(names[selected],[L("放心跳。我守一次。","Jump. I’ll catch you once."),L("叮！解锁一次读档机会！","Ding! One free reload unlocked!"),L("我会接住你。仅限下一次失足。","I’ve got you. For one fall only."),L("我愿意破例一次。就一次。","I’ll make an exception. Just one."),L("放心浪，翻车我捞你一次。","Go nuts. One bailout on me."),L("你就放心跳，我保准接得稳稳的！","Go on, jump! I promise I’ll catch you!")][selected],own[selected]);
   points+=score;if(points>best){best=points;save('best',best)}
   burst(b,(match?L("本命 ×2  ","Match ×2  "):hit?L("正中！","Perfect! "):ai?L("AI 奖励 ","AI bonus "):'')+'+'+score);
   let f=[523,659,784,880,1046,1175][Math.min(5,streak)];tone(f,.21);if(hit||ai)tone(f*1.5,.25,.045,.08);
@@ -867,8 +869,8 @@ function land(){
  }
 }
 function finish(){
- mode='over';let msg=power*MAX<delta(feet,tiles.at(-1))?L("差一点，再按久些！","Just short! Hold a little longer."):L("跳远啦，早点松手！","Too far! Release a little sooner.");
- dialog(points>oldBest?L("新纪录！","New best!"):L("本局结束","Game over"),'<div style="display:flex;align-items:center;justify-content:center;gap:14px"><img style="height:min(12dvh,96px);width:auto" alt="" src="'+poses[selected].oops.src+'"><em>'+points+'</em></div>'+world(region).name+L(' · 成功 '+jumps+' 跳　·　正中 '+perfects+' 次<br>本局摘星 × ',' · '+jumpsText(jumps)+'<br>'+perfects+(perfects===1?' center':' centers')+' · Stars × ')+stamps+(challenge?(jumps>challenge.goal?L(' · 挑战成功！',' · You won!'):L(' · 好友 '+challenge.goal+' 跳',' · Friend · '+jumpsText(challenge.goal))):'')+'<br>'+msg+'<br><small>'+names[selected]+L('「',' “')+missLines[selected]+L('」','”')+'</small>',L("再来一局","Play again"),start);closeRun()
+ mode='over';const short=power*MAX<delta(feet,tiles.at(-1));let msg=short?L("差一点，再按久些！","Just short! Hold a little longer."):L("跳远啦，早点松手！","Too far! Release a little sooner.");
+ dialog(points>oldBest?L("新纪录！","New best!"):L("本局结束","Game over"),'<div style="display:flex;align-items:center;justify-content:center;gap:14px"><img style="height:min(12dvh,96px);width:auto" alt="" src="'+poses[selected].oops.src+'"><em>'+points+'</em></div>'+world(region).name+L(' · 成功 '+jumps+' 跳　·　正中 '+perfects+' 次<br>本局摘星 × ',' · '+jumpsText(jumps)+'<br>'+perfects+(perfects===1?' center':' centers')+' · Stars × ')+stamps+(challenge?(jumps>challenge.goal?L(' · 挑战成功！',' · You won!'):L(' · 好友 '+challenge.goal+' 跳',' · Friend · '+jumpsText(challenge.goal))):'')+'<br>'+msg+'<small class="lastWords"><b>'+names[selected]+'</b>'+L('「',' “')+(short?shortMissLines:missLines)[selected]+L('」','”')+'</small>',L("再来一局","Play again"),start);closeRun()
 }
 function step(ms,t){
  celebrate=Math.max(0,celebrate-ms);remaining=Math.max(0,remaining-ms);reactionAge+=ms;clock+=ms;transition=Math.max(0,transition-ms);

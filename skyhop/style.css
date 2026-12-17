@@ -209,3 +209,4 @@ main,#hud{pointer-events:none;text-align:center}
 @media(min-width:961px) and (max-aspect-ratio:5/4){#brand{top:10%}.title,:lang(en) .title{font-size:8.2dvh}}
 
 .label i:last-child{transform:rotate(180deg)}
+#copy .lastWords{font-size:15px;line-height:1.45;font-weight:650;background:#ffffffc9;border-radius:16px;padding:9px 12px;margin-top:12px;text-wrap:balance;overflow-wrap:anywhere}#copy .lastWords b{color:#245ab5}@media(max-height:700px){#copy .lastWords{font-size:14px;padding:6px;margin-top:6px}}
