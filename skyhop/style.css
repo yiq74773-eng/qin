@@ -34,7 +34,12 @@ main,#hud{pointer-events:none;text-align:center}
 #choices{display:flex;gap:min(1.22vw,1.75dvh);justify-content:center;align-items:center;margin-top:1.8dvh}
 .choice{width:min(11.3dvh,12.7vw);aspect-ratio:1;position:relative;flex-direction:column;justify-content:end;overflow:visible;border:3px solid white;border-radius:27%;background:linear-gradient(150deg,#fff,var(--t));box-shadow:0 4px 0 #71a1d7,0 7px 13px #3462ab45}
 .portrait{width:100%;height:100%;border-radius:23%;overflow:hidden;position:absolute;inset:0}
-.portrait img{position:absolute;top:2%;left:50%;transform:translateX(-50%);height:148%;max-width:none;pointer-events:none}
+.portrait img{position:absolute;top:2%;left:50%;transform:translateX(-50%);height:148%;max-width:none;pointer-events:none;opacity:0;transition:opacity .2s}
+.portrait.ready img{opacity:1}
+.portrait.waiting:before{content:'';position:absolute;left:50%;top:28%;width:42%;aspect-ratio:1;border-radius:50%;background:#ffffffc7;box-shadow:0 10px 0 8px #ffffff8a;transform:translateX(-50%);animation:portraitWait 1s ease-in-out infinite}
+.portrait.ready:before{display:none}
+@keyframes portraitWait{50%{opacity:.45;transform:translateX(-50%) scale(.92)}}
+#spriteCache{position:absolute;width:0;height:0;overflow:hidden;opacity:0;pointer-events:none}
 .choice:first-child img{left:58%}
 .choice:nth-child(5) img{left:41%}
 .choice b{position:relative;z-index:1;font:900 clamp(10px,min(1.65dvh,2.72vw),17px) Arial,sans-serif;color:#1f3762;width:100%;background:#fffffff5;border-radius:0 0 1.4em 1.4em;line-height:1.6}
